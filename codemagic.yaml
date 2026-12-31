@@ -40,6 +40,8 @@ workflows:
 
           cd "$SOURCE_DIR"
           swift Scripts/generate_app_icon.swift
+          test -s "$SOURCE_DIR/Sources/Assets.xcassets/AppIcon.appiconset/AppIcon.png"
+          test -s "$SOURCE_DIR/Sources/Assets.xcassets/DriveSpaceLogo.imageset/DriveSpaceLogo.png"
           xcodegen generate
 
           test -f "$SOURCE_DIR/DriveSpace.entitlements"
