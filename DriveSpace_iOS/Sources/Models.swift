@@ -30,7 +30,8 @@ struct DriveFile: Decodable, Identifiable, Hashable {
     let thumbnailLink: String?
 
     var byteCount: Int64 { Int64(size ?? "0") ?? 0 }
-    var isGoogleDocument: Bool { mimeType?.hasPrefix("application/vnd.google-apps.") ?? false }
+    var isFolder: Bool { mimeType == "application/vnd.google-apps.folder" }
+    var isGoogleDocument: Bool { !isFolder && (mimeType?.hasPrefix("application/vnd.google-apps.") ?? false) }
 }
 
 struct DriveFileList: Decodable {
@@ -55,6 +56,7 @@ struct ICloudDriveFile: Identifiable, Sendable {
     let name: String
     let byteCount: Int64
     let isUploaded: Bool
+    let isDirectory: Bool
 
     var id: String { url.path }
 }
