@@ -48,5 +48,5 @@ targets:
         IPHONEOS_DEPLOYMENT_TARGET: "17.0"
         TARGETED_DEVICE_FAMILY: "1"
         CODE_SIGN_STYLE: Automatic
-        CODE_SIGN_ENTITLEMENTS: Sources/DriveSpace.entitlements
+        CODE_SIGN_ENTITLEMENTS: DriveSpace.entitlements
         ENABLE_PREVIEWS: YES
