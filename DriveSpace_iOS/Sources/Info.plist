@@ -7,13 +7,13 @@
     <key>CFBundleName</key>
     <string>DriveSpace</string>
     <key>GIDClientID</key>
-    <string>REPLACE_WITH_IOS_OAUTH_CLIENT_ID</string>
+    <string>239390994067-pqfn09tgd2uab8oic3t80rabfifedcna.apps.googleusercontent.com</string>
     <key>CFBundleURLTypes</key>
     <array>
         <dict>
             <key>CFBundleURLSchemes</key>
             <array>
-                <string>com.googleusercontent.apps.REPLACE_WITH_REVERSED_CLIENT_ID</string>
+                <string>com.googleusercontent.apps.239390994067-pqfn09tgd2uab8oic3t80rabfifedcna</string>
             </array>
         </dict>
     </array>
