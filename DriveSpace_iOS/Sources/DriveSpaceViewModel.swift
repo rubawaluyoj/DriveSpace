@@ -38,7 +38,7 @@ final class DriveSpaceViewModel: ObservableObject {
 
     func signIn() async {
         guard Self.oauthIsConfigured else {
-            errorMessage = "OAuth Google belum dikonfigurasi. Ikuti bagian 'Konfigurasi Google' di README_ID.md."
+            errorMessage = "Konfigurasi OAuth Google belum valid. Periksa GIDClientID dan CFBundleURLSchemes di DriveSpace_iOS/project.yml, lalu build ulang aplikasi."
             return
         }
         guard let presenter = Self.topViewController() else {
@@ -280,7 +280,7 @@ final class DriveSpaceViewModel: ObservableObject {
     }
 
     private static var oauthIsConfigured: Bool {
-        !AppConfig.googleClientID.contains("REPLACE_WITH") && AppConfig.googleClientID.contains(".apps.googleusercontent.com")
+        AppConfig.isGoogleOAuthConfigured
     }
 
     private static func topViewController() -> UIViewController? {
