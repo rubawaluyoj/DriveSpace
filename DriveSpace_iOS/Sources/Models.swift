@@ -59,7 +59,7 @@ enum DriveSpaceError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .notConfigured:
-            return "OAuth Google belum diatur. Isi Client ID dan URL Scheme di Info.plist sesuai README."
+            return "Konfigurasi OAuth Google belum valid. Periksa GIDClientID dan CFBundleURLSchemes di DriveSpace_iOS/project.yml, lalu build ulang aplikasi."
         case .notSignedIn:
             return "Silakan masuk dengan akun Google terlebih dahulu."
         case .noPresenter:
