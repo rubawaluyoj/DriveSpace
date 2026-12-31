@@ -36,6 +36,28 @@ struct DriveFileList: Decodable {
     let files: [DriveFile]?
 }
 
+enum BackupDestination: String, CaseIterable, Identifiable {
+    case googleDrive
+    case iCloudDrive
+
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .googleDrive: return "Google Drive"
+        case .iCloudDrive: return "iCloud Drive"
+        }
+    }
+}
+
+struct ICloudDriveFile: Identifiable, Sendable {
+    let url: URL
+    let name: String
+    let byteCount: Int64
+    let isUploaded: Bool
+
+    var id: String { url.path }
+}
+
 struct PickedMedia: Identifiable {
     let id = UUID()
     let url: URL
@@ -54,6 +76,8 @@ enum DriveSpaceError: LocalizedError {
     case fileNotFound
     case photosPermissionDenied
     case noPhotosFound
+    case iCloudUnavailable
+    case iCloudDownloadPending
     case server(String)
 
     var errorDescription: String? {
@@ -76,6 +100,10 @@ enum DriveSpaceError: LocalizedError {
             return "Izin Foto ditolak atau akses ke foto yang dipilih tidak tersedia. Tidak ada foto yang dihapus."
         case .noPhotosFound:
             return "Foto asli tidak ditemukan di Perpustakaan Foto. Tidak ada file yang dihapus."
+        case .iCloudUnavailable:
+            return "iCloud Drive belum tersedia. Pastikan iPhone masuk ke Apple Account, iCloud Drive aktif, dan build aplikasi ditandatangani dengan entitlement iCloud Documents yang sah."
+        case .iCloudDownloadPending:
+            return "File masih disiapkan oleh iCloud. Periksa koneksi internet, lalu coba unduh kembali."
         case .server(let message):
             return message
         }
