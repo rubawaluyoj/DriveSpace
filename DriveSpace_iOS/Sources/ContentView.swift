@@ -10,7 +10,7 @@ struct ContentView: View {
     var body: some View {
         NavigationStack {
             Group {
-                if model.isSignedIn {
+                if model.isSignedIn || model.iCloudIsAvailable {
                     dashboard
                 } else {
                     signInScreen
@@ -19,14 +19,16 @@ struct ContentView: View {
             .background(Color(red: 0.035, green: 0.055, blue: 0.10).ignoresSafeArea())
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                if model.isSignedIn {
+                if model.isSignedIn || model.iCloudIsAvailable {
                     ToolbarItem(placement: .topBarTrailing) {
                         Menu {
                             Button("Segarkan penyimpanan", systemImage: "arrow.clockwise") {
-                                Task { await model.refreshDriveData() }
+                                Task { await model.refreshSelectedStorage() }
                             }
-                            Button("Keluar dari akun", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) {
-                                showSignOutConfirmation = true
+                            if model.isSignedIn {
+                                Button("Keluar dari akun Google", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) {
+                                    showSignOutConfirmation = true
+                                }
                             }
                         } label: {
                             Image(systemName: "ellipsis.circle")
@@ -37,7 +39,10 @@ struct ContentView: View {
                 }
             }
         }
-        .task { await model.restoreSignIn() }
+        .task {
+            await model.restoreSignIn()
+            await model.refreshICloudData()
+        }
         .sheet(isPresented: $showPhotoPicker) {
             PhotoLibraryPicker { picked in
                 Task { await model.uploadMedia(picked) }
@@ -95,13 +100,14 @@ struct ContentView: View {
                     Text("DriveSpace")
                         .font(.system(size: 34, weight: .bold, design: .rounded))
                         .foregroundStyle(.white)
-                    Text("Penyimpanan cloud nyata dari Google Drive")
+                    Text("Penyimpanan cloud Google Drive dan iCloud Drive")
                         .font(.subheadline)
                         .foregroundStyle(.white.opacity(0.68))
                         .multilineTextAlignment(.center)
                 }
                 VStack(alignment: .leading, spacing: 14) {
-                    featureRow("cloud", title: "Simpan ke Google Drive", detail: "File asli dikirim ke akun Drive Anda.")
+                    featureRow("cloud", title: "Simpan ke Google Drive", detail: "File dicadangkan ke akun Google Anda.")
+                    featureRow("icloud", title: "Simpan ke iCloud Drive", detail: "File disinkronkan ke perangkat Apple lain melalui akun iCloud.")
                     featureRow("photo.on.rectangle.angled", title: "Backup foto dan video", detail: "Pilih item yang ingin dicadangkan.")
                     featureRow("arrow.down.doc", title: "Unduh kembali", detail: "Ambil file cloud kapan saja.")
                     featureRow("checkmark.shield", title: "Penghapusan aman", detail: "Asli tidak dihapus sebelum upload diverifikasi dan Anda menyetujui.")
@@ -124,7 +130,7 @@ struct ContentView: View {
                 }
                 .disabled(model.isWorking)
                 if model.isWorking { ProgressView().tint(.white) }
-                Text("DriveSpace tidak menambah kapasitas chip iPhone. Aplikasi ini mengosongkan ruang dengan menyimpan salinan file di Google Drive.")
+                Text("DriveSpace tidak menambah kapasitas chip iPhone. Aplikasi ini menyimpan salinan foto, video, dan dokumen ke layanan cloud yang Anda pilih.")
                     .font(.footnote)
                     .foregroundStyle(.white.opacity(0.55))
                     .multilineTextAlignment(.center)
@@ -141,11 +147,16 @@ struct ContentView: View {
                     Text("Penyimpanan Anda")
                         .font(.system(size: 28, weight: .bold, design: .rounded))
                         .foregroundStyle(.white)
-                    Text(model.accountEmail ?? "Akun Google terhubung")
+                    Text(model.accountEmail ?? (model.isSignedIn ? "Akun Google terhubung" : "iCloud Drive terhubung"))
                         .font(.footnote)
                         .foregroundStyle(.white.opacity(0.58))
                 }
-                quotaCard
+                destinationPicker
+                if model.selectedDestination == .googleDrive {
+                    quotaCard
+                } else {
+                    iCloudStatusCard
+                }
                 VStack(alignment: .leading, spacing: 12) {
                     Text("Pindahkan ke cloud")
                         .font(.headline)
@@ -161,12 +172,12 @@ struct ContentView: View {
                 }
                 VStack(alignment: .leading, spacing: 12) {
                     HStack {
-                        Text("DriveSpace Backup")
+                        Text(model.selectedDestination == .googleDrive ? "Google Drive Backup" : "iCloud Drive Backup")
                             .font(.headline)
                             .foregroundStyle(.white)
                         Spacer()
                         Button {
-                            Task { await model.refreshDriveData() }
+                            Task { await model.refreshSelectedStorage() }
                         } label: {
                             Image(systemName: "arrow.clockwise")
                                 .font(.subheadline.weight(.semibold))
@@ -174,18 +185,34 @@ struct ContentView: View {
                         }
                         .disabled(model.isWorking)
                     }
-                    if model.files.isEmpty {
-                        emptyFilesCard
-                    } else {
-                        VStack(spacing: 0) {
-                            ForEach(model.files) { file in
-                                fileRow(file)
-                                if file.id != model.files.last?.id {
-                                    Divider().overlay(.white.opacity(0.08)).padding(.leading, 58)
+                    if model.selectedDestination == .googleDrive {
+                        if model.files.isEmpty {
+                            emptyFilesCard
+                        } else {
+                            VStack(spacing: 0) {
+                                ForEach(model.files) { file in
+                                    fileRow(file)
+                                    if file.id != model.files.last?.id {
+                                        Divider().overlay(.white.opacity(0.08)).padding(.leading, 58)
+                                    }
                                 }
                             }
+                            .background(.white.opacity(0.055), in: RoundedRectangle(cornerRadius: 18))
                         }
-                        .background(.white.opacity(0.055), in: RoundedRectangle(cornerRadius: 18))
+                    } else {
+                        if model.iCloudFiles.isEmpty {
+                            iCloudEmptyFilesCard
+                        } else {
+                            VStack(spacing: 0) {
+                                ForEach(model.iCloudFiles) { file in
+                                    iCloudFileRow(file)
+                                    if file.id != model.iCloudFiles.last?.id {
+                                        Divider().overlay(.white.opacity(0.08)).padding(.leading, 58)
+                                    }
+                                }
+                            }
+                            .background(.white.opacity(0.055), in: RoundedRectangle(cornerRadius: 18))
+                        }
                     }
                 }
                 if let url = model.downloadedURL {
@@ -216,14 +243,66 @@ struct ContentView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 14))
                 }
-                Text("Catatan: iOS tetap menyimpan aplikasi dan sebagian cache secara lokal. DriveSpace tidak bisa memindahkan instalasi aplikasi iOS ke Drive. Foto yang dihapus juga dapat tetap berada di album Baru Dihapus sampai dikosongkan di aplikasi Foto.")
+                Text("Catatan: aplikasi dan sebagian cache tetap berada di iPhone. Salinan iCloud disinkronkan oleh iCloud saat perangkat terhubung dan ruang akun mencukupi. Menyimpan ke iCloud tidak menghapus foto asli.")
                     .font(.footnote)
                     .foregroundStyle(.white.opacity(0.48))
                     .padding(.top, 4)
             }
             .padding(20)
         }
-        .refreshable { await model.refreshDriveData() }
+        .refreshable { await model.refreshSelectedStorage() }
+        .onChange(of: model.selectedDestination) { _, newValue in
+            if newValue == .iCloudDrive {
+                Task { await model.refreshICloudData() }
+            }
+        }
+    }
+
+    private var destinationPicker: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Lokasi backup")
+                .font(.headline)
+                .foregroundStyle(.white)
+            Picker("Lokasi backup", selection: $model.selectedDestination) {
+                Text("Google Drive").tag(BackupDestination.googleDrive)
+                    .disabled(!model.isSignedIn)
+                Text("iCloud Drive").tag(BackupDestination.iCloudDrive)
+            }
+            .pickerStyle(.segmented)
+            .tint(.cyan)
+        }
+    }
+
+    private var iCloudStatusCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 12) {
+                Image(systemName: "icloud.fill")
+                    .font(.system(size: 30))
+                    .foregroundStyle(.cyan)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("iCloud Drive")
+                        .font(.headline)
+                        .foregroundStyle(.white)
+                    Text(model.iCloudIsAvailable ? "Tersedia di akun Apple Anda" : "Belum tersedia")
+                        .font(.caption)
+                        .foregroundStyle(.white.opacity(0.65))
+                }
+                Spacer()
+            }
+            Text(model.iCloudStatusMessage)
+                .font(.footnote)
+                .foregroundStyle(.white.opacity(0.75))
+            Text("Folder: iCloud Drive/DriveSpace/DriveSpace Backup")
+                .font(.caption2)
+                .foregroundStyle(.white.opacity(0.48))
+        }
+        .padding(18)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            LinearGradient(colors: [Color(red: 0.13, green: 0.22, blue: 0.39), Color(red: 0.08, green: 0.13, blue: 0.27)], startPoint: .topLeading, endPoint: .bottomTrailing),
+            in: RoundedRectangle(cornerRadius: 20)
+        )
+        .overlay(RoundedRectangle(cornerRadius: 20).stroke(.white.opacity(0.10), lineWidth: 1))
     }
 
     private var quotaCard: some View {
@@ -270,6 +349,66 @@ struct ContentView: View {
         .padding(20)
         .background(LinearGradient(colors: [Color(red: 0.09, green: 0.27, blue: 0.42), Color(red: 0.08, green: 0.13, blue: 0.27)], startPoint: .topLeading, endPoint: .bottomTrailing), in: RoundedRectangle(cornerRadius: 22))
         .overlay(RoundedRectangle(cornerRadius: 22).stroke(.white.opacity(0.10), lineWidth: 1))
+    }
+
+    private var iCloudEmptyFilesCard: some View {
+        VStack(spacing: 10) {
+            Image(systemName: "icloud")
+                .font(.system(size: 30))
+                .foregroundStyle(.white.opacity(0.42))
+            Text("Belum ada file di iCloud Drive")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.white.opacity(0.8))
+            Text("Pilih Foto & Video atau File untuk menyimpan salinan ke iCloud.")
+                .font(.caption)
+                .foregroundStyle(.white.opacity(0.48))
+                .multilineTextAlignment(.center)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 30)
+        .background(.white.opacity(0.055), in: RoundedRectangle(cornerRadius: 18))
+    }
+
+    private func iCloudFileRow(_ file: ICloudDriveFile) -> some View {
+        HStack(spacing: 12) {
+            RoundedRectangle(cornerRadius: 11)
+                .fill(.white.opacity(0.08))
+                .frame(width: 42, height: 42)
+                .overlay {
+                    Image(systemName: iconFor(mimeType: mimeType(for: file.name)))
+                        .font(.title3)
+                        .foregroundStyle(.cyan)
+                }
+            VStack(alignment: .leading, spacing: 4) {
+                Text(file.name)
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                Text(file.byteCount.driveSpaceFormatted)
+                    .font(.caption)
+                    .foregroundStyle(.white.opacity(0.48))
+                Text(file.isUploaded ? "Tersinkron ke iCloud" : "Menunggu sinkronisasi iCloud")
+                    .font(.caption2)
+                    .foregroundStyle(file.isUploaded ? .green : .orange)
+            }
+            Spacer(minLength: 4)
+            Button {
+                Task { await model.downloadICloudFile(file) }
+            } label: {
+                Image(systemName: "arrow.down.circle.fill")
+                    .font(.title2)
+                    .foregroundStyle(.cyan)
+            }
+            .disabled(model.isWorking || !file.isUploaded)
+            .opacity(file.isUploaded ? 1 : 0.35)
+        }
+        .padding(13)
+    }
+
+    private func mimeType(for fileName: String) -> String? {
+        let ext = URL(fileURLWithPath: fileName).pathExtension
+        guard !ext.isEmpty, let type = UTType(filenameExtension: ext) else { return nil }
+        return type.preferredMIMEType
     }
 
     private var emptyFilesCard: some View {
