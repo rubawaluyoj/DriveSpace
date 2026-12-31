@@ -22,7 +22,9 @@ final class DriveSpaceViewModel: ObservableObject {
     @Published var iCloudFiles: [ICloudDriveFile] = []
     @Published var iCloudIsAvailable = false
     @Published var iCloudStatusMessage = "Memeriksa iCloud Drive…"
+    @Published var fileThumbnails: [String: UIImage] = [:]
 
+    private var loadingThumbnailIDs = Set<String>()
     private let iCloudStore = ICloudDriveStore()
     private var backupFolderID: String?
     private var pendingPhotoIdentifiers: [String] = []
@@ -204,6 +206,24 @@ final class DriveSpaceViewModel: ObservableObject {
             statusMessage = "Unduhan siap. Gunakan tombol Bagikan/Simpan ke Files."
         } catch {
             errorMessage = error.localizedDescription
+        }
+    }
+
+    func loadThumbnail(for file: DriveFile) async {
+        guard file.thumbnailLink != nil,
+              fileThumbnails[file.id] == nil,
+              !loadingThumbnailIDs.contains(file.id) else { return }
+
+        loadingThumbnailIDs.insert(file.id)
+        defer { loadingThumbnailIDs.remove(file.id) }
+
+        do {
+            let api = try await makeDriveAPI()
+            guard let data = try await api.downloadThumbnail(file),
+                  let image = UIImage(data: data) else { return }
+            fileThumbnails[file.id] = image
+        } catch {
+            // Keep the compact file-type placeholder when Drive has no accessible thumbnail.
         }
     }
 
