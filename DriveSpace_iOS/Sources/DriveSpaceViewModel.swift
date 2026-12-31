@@ -36,6 +36,7 @@ final class DriveSpaceViewModel: ObservableObject {
                 guard let self else { return }
                 self.isSignedIn = true
                 self.accountEmail = user.profile?.email
+                self.selectedDestination = .googleDrive
                 await self.refreshDriveData()
             }
         }
@@ -61,6 +62,7 @@ final class DriveSpaceViewModel: ObservableObject {
                 additionalScopes: [AppConfig.driveScope]
             )
             isSignedIn = true
+            selectedDestination = .googleDrive
             accountEmail = result.user.profile?.email
             statusMessage = "Akun Google terhubung."
             await refreshDriveData()
