@@ -39,6 +39,7 @@ workflows:
             "$SOURCE_DIR/Sources/PhotoDeletionService.swift"
 
           cd "$SOURCE_DIR"
+          swift Scripts/generate_app_icon.swift
           xcodegen generate
 
           test -f "$SOURCE_DIR/DriveSpace.entitlements"
