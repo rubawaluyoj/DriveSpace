@@ -245,6 +245,36 @@ final class DriveSpaceViewModel: ObservableObject {
         }
     }
 
+    func deleteGoogleBackupFile(_ file: DriveFile) async {
+        isWorking = true
+        statusMessage = "Menghapus \\(file.name) dari Google Drive…"
+        defer { isWorking = false; statusMessage = "" }
+        do {
+            let api = try await makeDriveAPI()
+            try await api.deleteFile(id: file.id)
+            files.removeAll { $0.id == file.id }
+            fileThumbnails.removeValue(forKey: file.id)
+            let latestQuota = try await api.fetchQuota()
+            quota = latestQuota.storageQuota
+            statusMessage = "File \\(file.name) berhasil dihapus dari Google Drive."
+        } catch {
+            errorMessage = "File gagal dihapus dari Google Drive.\\n\\(error.localizedDescription)"
+        }
+    }
+
+    func deleteICloudBackupFile(_ file: ICloudDriveFile) async {
+        isWorking = true
+        statusMessage = "Menghapus \\(file.name) dari iCloud Drive…"
+        defer { isWorking = false; statusMessage = "" }
+        do {
+            try await iCloudStore.deleteFile(file)
+            iCloudFiles.removeAll { $0.id == file.id }
+            statusMessage = "File \\(file.name) berhasil dihapus dari folder DriveSpace di iCloud."
+        } catch {
+            errorMessage = "File gagal dihapus dari iCloud Drive.\\n\\(error.localizedDescription)"
+        }
+    }
+
     func deleteBackedUpOriginalPhotos() async {
         let identifiers = pendingPhotoIdentifiers
         guard !identifiers.isEmpty else { return }
