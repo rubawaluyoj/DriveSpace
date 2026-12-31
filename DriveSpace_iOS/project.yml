@@ -35,6 +35,11 @@ targets:
         NSPhotoLibraryAddUsageDescription: DriveSpace memerlukan izin perpustakaan foto untuk mengelola foto yang Anda pilih setelah backup.
         UILaunchScreen: {}
         UIUserInterfaceStyle: Automatic
+        NSUbiquitousContainers:
+          iCloud.com.rubawaluyoj.drivespace:
+            NSUbiquitousContainerIsDocumentScopePublic: true
+            NSUbiquitousContainerName: DriveSpace
+            NSUbiquitousContainerSupportedFolderLevels: Any
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.rubawaluyoj.drivespace
@@ -43,4 +48,5 @@ targets:
         IPHONEOS_DEPLOYMENT_TARGET: "17.0"
         TARGETED_DEVICE_FAMILY: "1"
         CODE_SIGN_STYLE: Automatic
+        CODE_SIGN_ENTITLEMENTS: Sources/DriveSpace.entitlements
         ENABLE_PREVIEWS: YES
