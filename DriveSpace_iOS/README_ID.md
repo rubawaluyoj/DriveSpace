@@ -1,6 +1,6 @@
 # DriveSpace — Aplikasi iOS native untuk Google Drive
 
-DriveSpace adalah aplikasi SwiftUI native (bukan PWA) yang memakai Google Drive sebagai tempat penyimpanan cloud. Aplikasi ini dibuat agar bisa dikembangkan dari Windows dan dibuild menjadi IPA melalui GitHub Actions (runner macOS), lalu dipasang ke iPhone memakai Sideloadly.
+DriveSpace adalah aplikasi SwiftUI native (bukan PWA) yang memakai Google Drive sebagai tempat penyimpanan cloud. Source utama berada di folder ini dan dibuild menjadi IPA melalui Codemagic pada runner macOS.
 
 ## Fitur versi awal
 
@@ -76,7 +76,7 @@ Folder `DriveSpace_iOS/` adalah source utama yang digunakan Codemagic. File `Dri
 
 ### Cara mengirim source dari PowerShell (opsional)
 
-Di Windows, ekstrak ZIP proyek, buka PowerShell pada folder `DriveSpace_iOS`, lalu jalankan:
+Di Windows, buka PowerShell pada folder source `DriveSpace_iOS`, lalu jalankan:
 
 ```powershell
 Set-ExecutionPolicy -Scope Process Bypass
