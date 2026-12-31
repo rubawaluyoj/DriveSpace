@@ -23,7 +23,7 @@ struct ICloudDriveStore {
         let fileManager = FileManager.default
         guard fileManager.ubiquityIdentityToken != nil,
               let containerURL = fileManager.url(
-                forUbiquityContainerIdentifier: AppConfig.iCloudContainerIdentifier
+                forUbiquityContainerIdentifier: nil
               ) else {
             throw DriveSpaceError.iCloudUnavailable
         }
