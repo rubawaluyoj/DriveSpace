@@ -8,7 +8,12 @@ struct ContentView: View {
     @State private var showSignOutConfirmation = false
     @State private var pendingGoogleDelete: DriveFile?
     @State private var pendingICloudDelete: ICloudDriveFile?
-    @AppStorage("driveSpaceVirtualICloudGB") private var virtualICloudGB = 100
+    @State private var isSelectingFiles = false
+    @State private var selectedGoogleFileIDs = Set<String>()
+    @State private var selectedICloudFileIDs = Set<String>()
+    @State private var showCreateFolderPrompt = false
+    @State private var newFolderName = ""
+    @State private var showMovePicker = false
 
     var body: some View {
         NavigationStack {
@@ -101,6 +106,34 @@ struct ContentView: View {
             Button("Batal", role: .cancel) { pendingGoogleDelete = nil }
         } message: {
             Text("File ini akan dihapus dari akun Google Drive Anda, bukan hanya dari daftar DriveSpace.")
+        }
+        .confirmationDialog(
+            "Pindahkan file ke folder tujuan",
+            isPresented: $showMovePicker,
+            titleVisibility: .visible
+        ) {
+            if model.selectedDestination == .googleDrive {
+                Button("Folder utama · DriveSpace Backup") {
+                    moveSelectedGoogleFiles(to: nil)
+                }
+                ForEach(model.files.filter { $0.isFolder }) { folder in
+                    Button(folder.name) {
+                        moveSelectedGoogleFiles(to: folder.id)
+                    }
+                }
+            } else {
+                Button("Folder utama · DriveSpace Backup") {
+                    moveSelectedICloudFiles(to: nil)
+                }
+                ForEach(model.iCloudFiles.filter { $0.isDirectory }) { folder in
+                    Button(folder.name) {
+                        moveSelectedICloudFiles(to: folder.url)
+                    }
+                }
+            }
+            Button("Batal", role: .cancel) {}
+        } message: {
+            Text("Pilih folder tujuan. Pemindahan berlaku di akun cloud Anda.")
         }
         .confirmationDialog(
             "Hapus file backup iCloud?",
@@ -212,7 +245,7 @@ struct ContentView: View {
                 } else {
                     iCloudStatusCard
                 }
-                virtualStorageCard
+                fileManagementControls
                 VStack(alignment: .leading, spacing: 12) {
                     Text("Pindahkan ke cloud")
                         .font(.headline)
@@ -306,6 +339,9 @@ struct ContentView: View {
         }
         .refreshable { await model.refreshSelectedStorage() }
         .onChange(of: model.selectedDestination) { _, newValue in
+            isSelectingFiles = false
+            selectedGoogleFileIDs.removeAll()
+            selectedICloudFileIDs.removeAll()
             if newValue == .iCloudDrive {
                 Task { await model.refreshICloudData() }
             }
@@ -349,28 +385,58 @@ struct ContentView: View {
                     .clipped()
                     .clipShape(RoundedRectangle(cornerRadius: 10))
 
-                    HStack(spacing: 7) {
-                        Button {
-                            Task { await model.download(file) }
-                        } label: {
-                            Image(systemName: "arrow.down.circle.fill")
-                                .font(.system(size: 23))
-                                .symbolRenderingMode(.palette)
-                                .foregroundStyle(.white, .cyan)
-                                .background(.black.opacity(0.52), in: Circle())
+                    VStack {
+                        HStack {
+                            if isSelectingFiles, !file.isFolder {
+                                Button {
+                                    toggleGoogleFileSelection(file)
+                                } label: {
+                                    Image(systemName: selectedGoogleFileIDs.contains(file.id) ? "checkmark.circle.fill" : "circle")
+                                        .font(.system(size: 23))
+                                        .foregroundStyle(selectedGoogleFileIDs.contains(file.id) ? .cyan : .white)
+                                        .background(.black.opacity(0.45), in: Circle())
+                                }
+                            } else if file.isFolder && !isSelectingFiles {
+                                Button {
+                                    Task { await model.openGoogleFolder(file) }
+                                } label: {
+                                    Image(systemName: "folder.fill")
+                                        .font(.system(size: 22))
+                                        .foregroundStyle(.white)
+                                        .padding(4)
+                                        .background(.black.opacity(0.52), in: Circle())
+                                }
+                                .disabled(model.isWorking)
+                            }
+                            Spacer()
                         }
-                        .disabled(model.isWorking || file.isGoogleDocument)
+                        Spacer()
+                        HStack(spacing: 7) {
+                            Spacer()
+                            if !file.isFolder {
+                                Button {
+                                    Task { await model.download(file) }
+                                } label: {
+                                    Image(systemName: "arrow.down.circle.fill")
+                                        .font(.system(size: 23))
+                                        .symbolRenderingMode(.palette)
+                                        .foregroundStyle(.white, .cyan)
+                                        .background(.black.opacity(0.52), in: Circle())
+                                }
+                                .disabled(model.isWorking || file.isGoogleDocument)
 
-                        Button {
-                            pendingGoogleDelete = file
-                        } label: {
-                            Image(systemName: "trash.circle.fill")
-                                .font(.system(size: 23))
-                                .symbolRenderingMode(.palette)
-                                .foregroundStyle(.white, .red)
-                                .background(.black.opacity(0.52), in: Circle())
+                                Button {
+                                    pendingGoogleDelete = file
+                                } label: {
+                                    Image(systemName: "trash.circle.fill")
+                                        .font(.system(size: 23))
+                                        .symbolRenderingMode(.palette)
+                                        .foregroundStyle(.white, .red)
+                                        .background(.black.opacity(0.52), in: Circle())
+                                }
+                                .disabled(model.isWorking)
+                            }
                         }
-                        .disabled(model.isWorking)
                     }
                     .buttonStyle(.plain)
                     .padding(5)
@@ -393,8 +459,14 @@ struct ContentView: View {
         .padding(7)
         .frame(maxWidth: .infinity, alignment: .topLeading)
         .background(.white.opacity(0.045), in: RoundedRectangle(cornerRadius: 13))
+        .overlay(
+            RoundedRectangle(cornerRadius: 13)
+                .stroke(selectedGoogleFileIDs.contains(file.id) ? Color.cyan : Color.clear, lineWidth: 1.5)
+        )
         .task {
-            await model.loadThumbnail(for: file)
+            if !file.isFolder {
+                await model.loadThumbnail(for: file)
+            }
         }
     }
 
@@ -448,58 +520,179 @@ struct ContentView: View {
         .overlay(RoundedRectangle(cornerRadius: 20).stroke(.white.opacity(0.10), lineWidth: 1))
     }
 
-    private var virtualStorageCard: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 12) {
-                Image(systemName: "icloud.and.arrow.up")
-                    .font(.system(size: 28))
-                    .foregroundStyle(.cyan)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("Kapasitas iCloud Virtual")
-                        .font(.headline)
-                        .foregroundStyle(.white)
-                    Text("Tampilan simulasi di DriveSpace")
-                        .font(.caption)
-                        .foregroundStyle(.white.opacity(0.58))
+    private var selectedFileCount: Int {
+        model.selectedDestination == .googleDrive
+            ? selectedGoogleFileIDs.count
+            : selectedICloudFileIDs.count
+    }
+
+    private var fileManagementControls: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            folderLocationBar
+            HStack(spacing: 10) {
+                Button {
+                    isSelectingFiles.toggle()
+                    selectedGoogleFileIDs.removeAll()
+                    selectedICloudFileIDs.removeAll()
+                } label: {
+                    Label(isSelectingFiles ? "Selesai" : "Pilih file", systemImage: isSelectingFiles ? "checkmark.circle.fill" : "checkmark.circle")
+                        .font(.caption.weight(.semibold))
                 }
-                Spacer()
-                Text("\(virtualICloudGB) GB")
-                    .font(.system(size: 23, weight: .bold, design: .rounded))
-                    .foregroundStyle(.cyan)
-                    .monospacedDigit()
+                .foregroundStyle(.cyan)
+
+                Button {
+                    newFolderName = ""
+                    showCreateFolderPrompt = true
+                } label: {
+                    Label("Folder baru", systemImage: "folder.badge.plus")
+                        .font(.caption.weight(.semibold))
+                }
+                .foregroundStyle(.cyan)
+
+                Spacer(minLength: 4)
+
+                if selectedFileCount > 0 {
+                    Button {
+                        showMovePicker = true
+                    } label: {
+                        Label("Pindahkan (\(selectedFileCount))", systemImage: "folder")
+                            .font(.caption.weight(.semibold))
+                    }
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 7)
+                    .background(Color.blue.opacity(0.85), in: Capsule())
+                }
             }
 
-            HStack {
-                Text("Atur kapasitas virtual")
-                    .font(.caption)
-                    .foregroundStyle(.white.opacity(0.7))
-                Spacer()
-                Stepper(
-                    " ",
-                    value: $virtualICloudGB,
-                    in: 50...2000,
-                    step: 50
-                )
-                .labelsHidden()
-                .tint(.cyan)
+            if isSelectingFiles {
+                Text("Tandai file dengan ikon centang, lalu pilih folder tujuan. Folder tidak ikut dipilih.")
+                    .font(.caption2)
+                    .foregroundStyle(.white.opacity(0.55))
             }
 
-            Text("Angka ini hanya simulasi kapasitas di dalam DriveSpace. Ini bukan kuota Apple/iCloud, tidak menambah ruang di Pengaturan iPhone, dan tidak menyediakan ruang upload tambahan. File tetap harus tersimpan di iCloud atau Google Drive dengan kuota asli yang tersedia.")
-                .font(.caption2)
-                .foregroundStyle(.white.opacity(0.58))
-                .fixedSize(horizontal: false, vertical: true)
+            if showCreateFolderPrompt {
+                VStack(alignment: .leading, spacing: 9) {
+                    Text("Nama folder")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.white)
+                    TextField("Masukkan nama folder", text: $newFolderName)
+                        .textFieldStyle(.roundedBorder)
+                        .textInputAutocapitalization(.sentences)
+                        .autocorrectionDisabled()
+                    HStack {
+                        Spacer()
+                        Button("Batal") {
+                            showCreateFolderPrompt = false
+                            newFolderName = ""
+                        }
+                        .foregroundStyle(.white.opacity(0.7))
+                        Button("Buat") {
+                            let name = newFolderName.trimmingCharacters(in: .whitespacesAndNewlines)
+                            showCreateFolderPrompt = false
+                            newFolderName = ""
+                            Task { await model.createFolder(named: name) }
+                        }
+                        .fontWeight(.semibold)
+                        .foregroundStyle(.cyan)
+                        .disabled(newFolderName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || model.isWorking)
+                    }
+                }
+                .padding(13)
+                .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 14))
+            }
         }
-        .padding(18)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            LinearGradient(
-                colors: [Color(red: 0.10, green: 0.20, blue: 0.34), Color(red: 0.08, green: 0.12, blue: 0.24)],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            ),
-            in: RoundedRectangle(cornerRadius: 20)
-        )
-        .overlay(RoundedRectangle(cornerRadius: 20).stroke(.cyan.opacity(0.22), lineWidth: 1))
+        .padding(14)
+        .background(.white.opacity(0.045), in: RoundedRectangle(cornerRadius: 16))
+    }
+
+    private var folderLocationBar: some View {
+        HStack(spacing: 8) {
+            Button {
+                Task {
+                    if model.selectedDestination == .googleDrive {
+                        await model.goToGoogleRootFolder()
+                    } else {
+                        await model.goToICloudRootFolder()
+                    }
+                }
+            } label: {
+                Label("DriveSpace Backup", systemImage: "house.fill")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.white.opacity(0.85))
+            }
+            .disabled(model.isWorking)
+
+            if model.selectedDestination == .googleDrive, let current = model.googleFolderStack.last {
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 10, weight: .bold))
+                    .foregroundStyle(.white.opacity(0.45))
+                Text(current.name)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.cyan)
+                    .lineLimit(1)
+                Spacer(minLength: 0)
+                Button {
+                    Task { await model.goToGoogleParentFolder() }
+                } label: {
+                    Image(systemName: "arrow.uturn.backward")
+                        .foregroundStyle(.cyan)
+                }
+                .disabled(model.isWorking)
+            } else if model.selectedDestination == .iCloudDrive, let current = model.iCloudFolderStack.last {
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 10, weight: .bold))
+                    .foregroundStyle(.white.opacity(0.45))
+                Text(current.name)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.cyan)
+                    .lineLimit(1)
+                Spacer(minLength: 0)
+                Button {
+                    Task { await model.goToICloudParentFolder() }
+                } label: {
+                    Image(systemName: "arrow.uturn.backward")
+                        .foregroundStyle(.cyan)
+                }
+                .disabled(model.isWorking)
+            }
+        }
+    }
+
+    private func moveSelectedGoogleFiles(to folderID: String?) {
+        let ids = Array(selectedGoogleFileIDs)
+        Task {
+            await model.moveGoogleFiles(ids, to: folderID)
+            selectedGoogleFileIDs.removeAll()
+            isSelectingFiles = false
+        }
+    }
+
+    private func moveSelectedICloudFiles(to folderURL: URL?) {
+        let ids = Array(selectedICloudFileIDs)
+        Task {
+            await model.moveICloudFiles(ids, to: folderURL)
+            selectedICloudFileIDs.removeAll()
+            isSelectingFiles = false
+        }
+    }
+
+    private func toggleGoogleFileSelection(_ file: DriveFile) {
+        guard !file.isFolder else { return }
+        if selectedGoogleFileIDs.contains(file.id) {
+            selectedGoogleFileIDs.remove(file.id)
+        } else {
+            selectedGoogleFileIDs.insert(file.id)
+        }
+    }
+
+    private func toggleICloudFileSelection(_ file: ICloudDriveFile) {
+        guard !file.isDirectory else { return }
+        if selectedICloudFileIDs.contains(file.id) {
+            selectedICloudFileIDs.remove(file.id)
+        } else {
+            selectedICloudFileIDs.insert(file.id)
+        }
     }
 
     private var quotaCard: some View {
@@ -568,14 +761,32 @@ struct ContentView: View {
 
     private func iCloudFileRow(_ file: ICloudDriveFile) -> some View {
         HStack(spacing: 12) {
-            RoundedRectangle(cornerRadius: 11)
-                .fill(.white.opacity(0.08))
-                .frame(width: 42, height: 42)
-                .overlay {
-                    Image(systemName: iconFor(mimeType: mimeType(for: file.name)))
-                        .font(.title3)
-                        .foregroundStyle(.cyan)
+            if isSelectingFiles && !file.isDirectory {
+                Button {
+                    toggleICloudFileSelection(file)
+                } label: {
+                    Image(systemName: selectedICloudFileIDs.contains(file.id) ? "checkmark.circle.fill" : "circle")
+                        .font(.title2)
+                        .foregroundStyle(selectedICloudFileIDs.contains(file.id) ? .cyan : .white.opacity(0.65))
                 }
+            }
+            Button {
+                if file.isDirectory && !isSelectingFiles {
+                    Task { await model.openICloudFolder(file) }
+                } else if !file.isDirectory && isSelectingFiles {
+                    toggleICloudFileSelection(file)
+                }
+            } label: {
+                RoundedRectangle(cornerRadius: 11)
+                    .fill(.white.opacity(0.08))
+                    .frame(width: 42, height: 42)
+                    .overlay {
+                        Image(systemName: file.isDirectory ? "folder.fill" : iconFor(mimeType: mimeType(for: file.name)))
+                            .font(.title3)
+                            .foregroundStyle(.cyan)
+                    }
+            }
+            .buttonStyle(.plain)
             VStack(alignment: .leading, spacing: 4) {
                 Text(file.name)
                     .font(.subheadline.weight(.medium))
@@ -584,33 +795,42 @@ struct ContentView: View {
                 Text(file.byteCount.driveSpaceFormatted)
                     .font(.caption)
                     .foregroundStyle(.white.opacity(0.48))
-                Text(file.isUploaded ? "Tersinkron ke iCloud" : "Menunggu sinkronisasi iCloud")
-                    .font(.caption2)
-                    .foregroundStyle(file.isUploaded ? .green : .orange)
-            }
-            Spacer(minLength: 4)
-            HStack(spacing: 12) {
-                Button {
-                    Task { await model.downloadICloudFile(file) }
-                } label: {
-                    Image(systemName: "arrow.down.circle.fill")
-                        .font(.title2)
+                if !file.isDirectory {
+                    Text(file.isUploaded ? "Tersinkron ke iCloud" : "Menunggu sinkronisasi iCloud")
+                        .font(.caption2)
+                        .foregroundStyle(file.isUploaded ? .green : .orange)
+                } else {
+                    Text("Folder")
+                        .font(.caption2)
                         .foregroundStyle(.cyan)
                 }
-                .disabled(model.isWorking || !file.isUploaded)
-                .opacity(file.isUploaded ? 1 : 0.35)
+            }
+            Spacer(minLength: 4)
+            if !file.isDirectory {
+                HStack(spacing: 12) {
+                    Button {
+                        Task { await model.downloadICloudFile(file) }
+                    } label: {
+                        Image(systemName: "arrow.down.circle.fill")
+                            .font(.title2)
+                            .foregroundStyle(.cyan)
+                    }
+                    .disabled(model.isWorking || !file.isUploaded)
+                    .opacity(file.isUploaded ? 1 : 0.35)
 
-                Button {
-                    pendingICloudDelete = file
-                } label: {
-                    Image(systemName: "trash")
-                        .font(.title3)
-                        .foregroundStyle(.red)
+                    Button {
+                        pendingICloudDelete = file
+                    } label: {
+                        Image(systemName: "trash")
+                            .font(.title3)
+                            .foregroundStyle(.red)
+                    }
+                    .disabled(model.isWorking)
                 }
-                .disabled(model.isWorking)
             }
         }
         .padding(13)
+        .background(selectedICloudFileIDs.contains(file.id) ? .cyan.opacity(0.10) : .clear)
     }
 
     private func mimeType(for fileName: String) -> String? {
@@ -706,6 +926,7 @@ struct ContentView: View {
 
     private func iconFor(mimeType: String?) -> String {
         guard let mimeType else { return "doc" }
+        if mimeType == "application/vnd.google-apps.folder" { return "folder.fill" }
         if mimeType.hasPrefix("image/") { return "photo" }
         if mimeType.hasPrefix("video/") { return "video" }
         if mimeType.hasPrefix("audio/") { return "waveform" }
