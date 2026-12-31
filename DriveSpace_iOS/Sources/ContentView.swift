@@ -129,6 +129,22 @@ struct ContentView: View {
                     .background(Color.blue, in: RoundedRectangle(cornerRadius: 16))
                 }
                 .disabled(model.isWorking)
+                Button {
+                    Task {
+                        await model.refreshICloudData()
+                        if !model.iCloudIsAvailable {
+                            model.errorMessage = model.iCloudStatusMessage
+                        }
+                    }
+                } label: {
+                    Label("Coba buka iCloud Drive", systemImage: "icloud")
+                        .fontWeight(.semibold)
+                        .foregroundStyle(.cyan)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 13)
+                        .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 14))
+                }
+                .disabled(model.isWorking)
                 if model.isWorking { ProgressView().tint(.white) }
                 Text("DriveSpace tidak menambah kapasitas chip iPhone. Aplikasi ini menyimpan salinan foto, video, dan dokumen ke layanan cloud yang Anda pilih.")
                     .font(.footnote)
