@@ -1,5 +1,7 @@
 # DriveSpace iOS
 
+> Added iCloud Drive backup destination. It requires the iCloud Documents capability and a correctly signed provisioning profile; the current unsigned IPA alone cannot activate iCloud sync.
+
 Source code aplikasi native iPhone (SwiftUI) aktif berada di folder **[DriveSpace_iOS/](./DriveSpace_iOS/)**. Arsip **[DriveSpace_iOS_Source.zip](./DriveSpace_iOS_Source.zip)** adalah arsip lama dan tidak dipakai oleh proses build.
 
 ## Build IPA dari Windows dengan Codemagic
