@@ -1,6 +1,6 @@
 workflows:
   drivespace-ios:
-    name: DriveSpace iOS - Unsigned IPA for Sideloadly
+    name: DriveSpace iOS - Google OAuth IPA
     instance_type: mac_mini_m2
     max_build_duration: 60
 
@@ -26,29 +26,57 @@ workflows:
           fi
           xcodegen --version
 
-      - name: Extract DriveSpace source archive
+      - name: Prepare current source and validate Google OAuth
         script: |
           set -euo pipefail
-          test -f "$CM_BUILD_DIR/DriveSpace_iOS_Source.zip"
-          mkdir -p "$CM_BUILD_DIR/workspace"
-          unzip -oq "$CM_BUILD_DIR/DriveSpace_iOS_Source.zip" -d "$CM_BUILD_DIR/workspace"
-          test -f "$CM_BUILD_DIR/workspace/DriveSpace_iOS/project.yml"
-          test -d "$CM_BUILD_DIR/workspace/DriveSpace_iOS/Sources"
-          # Apply the Swift compiler fix tracked in the repository.
-          cp "$CM_BUILD_DIR/build-fixes/PhotoDeletionService.swift" \
-            "$CM_BUILD_DIR/workspace/DriveSpace_iOS/Sources/PhotoDeletionService.swift"
+          SOURCE_DIR="$CM_BUILD_DIR/DriveSpace_iOS"
+          test -f "$SOURCE_DIR/project.yml"
+          test -f "$SOURCE_DIR/Sources/AppConfig.swift"
+          test -f "$SOURCE_DIR/Sources/DriveSpaceViewModel.swift"
 
-      - name: Generate Xcode project
-        script: |
-          set -euo pipefail
-          cd "$CM_BUILD_DIR/workspace/DriveSpace_iOS"
+          # Keep the previously fixed Swift continuation implementation in the build source.
+          cp "$CM_BUILD_DIR/build-fixes/PhotoDeletionService.swift" \
+            "$SOURCE_DIR/Sources/PhotoDeletionService.swift"
+
+          cd "$SOURCE_DIR"
           xcodegen generate
-          test -d DriveSpace.xcodeproj
+
+          GENERATED_PLIST="$SOURCE_DIR/Sources/Info.plist"
+          plutil -lint "$GENERATED_PLIST"
+          CLIENT_ID=$(/usr/libexec/PlistBuddy -c 'Print :GIDClientID' "$GENERATED_PLIST")
+          URL_SCHEME=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleURLTypes:0:CFBundleURLSchemes:0' "$GENERATED_PLIST")
+
+          case "$CLIENT_ID" in
+            ""|*REPLACE_WITH*)
+              echo "ERROR: GIDClientID is empty or still a placeholder in project.yml."
+              exit 1
+              ;;
+          esac
+
+          case "$CLIENT_ID" in
+            *.apps.googleusercontent.com) ;;
+            *)
+              echo "ERROR: GIDClientID does not look like an iOS OAuth Client ID."
+              exit 1
+              ;;
+          esac
+
+          CLIENT_ID_PREFIX="${CLIENT_ID%.apps.googleusercontent.com}"
+          EXPECTED_URL_SCHEME="com.googleusercontent.apps.${CLIENT_ID_PREFIX}"
+          if [ "$URL_SCHEME" != "$EXPECTED_URL_SCHEME" ]; then
+            echo "ERROR: OAuth URL scheme does not match GIDClientID."
+            echo "Expected: $EXPECTED_URL_SCHEME"
+            echo "Found:    $URL_SCHEME"
+            exit 1
+          fi
+
+          echo "Google OAuth configuration is present and internally consistent."
+          echo "Bundle ID: com.rubawaluyoj.drivespace"
 
       - name: Resolve Swift package dependencies
         script: |
           set -euo pipefail
-          cd "$CM_BUILD_DIR/workspace/DriveSpace_iOS"
+          cd "$CM_BUILD_DIR/DriveSpace_iOS"
           xcodebuild -resolvePackageDependencies \
             -project DriveSpace.xcodeproj \
             -scheme DriveSpace
@@ -56,7 +84,7 @@ workflows:
       - name: Build iOS app without code signing
         script: |
           set -euo pipefail
-          cd "$CM_BUILD_DIR/workspace/DriveSpace_iOS"
+          cd "$CM_BUILD_DIR/DriveSpace_iOS"
           mkdir -p /tmp/xcodebuild_logs
           set -o pipefail
           xcodebuild \
@@ -71,25 +99,31 @@ workflows:
             CODE_SIGN_IDENTITY="" \
             build 2>&1 | tee /tmp/xcodebuild_logs/DriveSpace-build.log
 
+          APP_PATH="$CM_BUILD_DIR/DriveSpace_iOS/build/Build/Products/Release-iphoneos/DriveSpace.app"
+          APP_PLIST="$APP_PATH/Info.plist"
+          test -d "$APP_PATH"
+          BUILT_CLIENT_ID=$(/usr/libexec/PlistBuddy -c 'Print :GIDClientID' "$APP_PLIST")
+          BUILT_URL_SCHEME=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleURLTypes:0:CFBundleURLSchemes:0' "$APP_PLIST")
+          test "$BUILT_CLIENT_ID" = "$CLIENT_ID"
+          test "$BUILT_URL_SCHEME" = "$EXPECTED_URL_SCHEME"
+          echo "Built DriveSpace.app contains the expected Google OAuth configuration."
+
       - name: Package unsigned IPA
         script: |
           set -euo pipefail
-          cd "$CM_BUILD_DIR/workspace/DriveSpace_iOS"
-          APP_PATH="$CM_BUILD_DIR/workspace/DriveSpace_iOS/build/Build/Products/Release-iphoneos/DriveSpace.app"
-          if [ ! -d "$APP_PATH" ]; then
-            echo "ERROR: DriveSpace.app was not produced by xcodebuild."
-            exit 1
-          fi
+          cd "$CM_BUILD_DIR/DriveSpace_iOS"
+          APP_PATH="$CM_BUILD_DIR/DriveSpace_iOS/build/Build/Products/Release-iphoneos/DriveSpace.app"
+          test -d "$APP_PATH"
           rm -rf Payload DriveSpace.ipa
           mkdir -p Payload
           ditto "$APP_PATH" Payload/DriveSpace.app
           /usr/bin/zip -qry DriveSpace.ipa Payload
           unzip -tq DriveSpace.ipa
           test -s DriveSpace.ipa
-          echo "Unsigned IPA created: $PWD/DriveSpace.ipa"
+          echo "Unsigned IPA created with verified OAuth settings: $PWD/DriveSpace.ipa"
           ls -lh DriveSpace.ipa
 
     artifacts:
-      - workspace/DriveSpace_iOS/DriveSpace.ipa
+      - DriveSpace_iOS/DriveSpace.ipa
       - /tmp/xcodebuild_logs/*.log
-      - workspace/DriveSpace_iOS/build/Build/Products/Release-iphoneos/DriveSpace.app
+      - DriveSpace_iOS/build/Build/Products/Release-iphoneos/DriveSpace.app
