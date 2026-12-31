@@ -431,11 +431,12 @@ final class DriveSpaceViewModel: ObservableObject {
             if !isSignedIn {
                 selectedDestination = .iCloudDrive
             }
+            let fileCount = latestFiles.filter { !$0.isDirectory }.count
             let waiting = latestFiles.filter { !$0.isDirectory && !$0.isUploaded }.count
             if waiting == 0 {
-                iCloudStatusMessage = "iCloud Drive aktif • \(latestFiles.count) file tersimpan."
+                iCloudStatusMessage = "iCloud Drive aktif • \(fileCount) file tersimpan."
             } else {
-                iCloudStatusMessage = "\(latestFiles.count) file terdaftar • \(waiting) menunggu sinkronisasi iCloud."
+                iCloudStatusMessage = "\(fileCount) file terdaftar • \(waiting) menunggu sinkronisasi iCloud."
             }
         } catch {
             iCloudFiles = []
