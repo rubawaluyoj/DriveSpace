@@ -18,7 +18,12 @@ final class DriveSpaceViewModel: ObservableObject {
     @Published var showDeleteConfirmation = false
     @Published var downloadedURL: URL?
     @Published var downloadedFileName: String?
+    @Published var selectedDestination: BackupDestination = .googleDrive
+    @Published var iCloudFiles: [ICloudDriveFile] = []
+    @Published var iCloudIsAvailable = false
+    @Published var iCloudStatusMessage = "Memeriksa iCloud Drive…"
 
+    private let iCloudStore = ICloudDriveStore()
     private var backupFolderID: String?
     private var pendingPhotoIdentifiers: [String] = []
 
@@ -102,6 +107,10 @@ final class DriveSpaceViewModel: ObservableObject {
 
     func uploadMedia(_ pickedItems: [PickedMedia]) async {
         guard !pickedItems.isEmpty else { return }
+        if selectedDestination == .iCloudDrive {
+            await uploadMediaToICloud(pickedItems)
+            return
+        }
         isWorking = true
         pendingPhotoIdentifiers = []
         statusMessage = "Menyiapkan backup…"
@@ -142,6 +151,10 @@ final class DriveSpaceViewModel: ObservableObject {
 
     func uploadDocuments(_ urls: [URL]) async {
         guard !urls.isEmpty else { return }
+        if selectedDestination == .iCloudDrive {
+            await uploadDocumentsToICloud(urls)
+            return
+        }
         isWorking = true
         statusMessage = "Menyiapkan file…"
         defer {
@@ -167,6 +180,23 @@ final class DriveSpaceViewModel: ObservableObject {
             }
             statusMessage = "Semua file berhasil diunggah dan diverifikasi."
             await reloadFilesAndQuota(api: api, folderID: folderID)
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func downloadICloudFile(_ file: ICloudDriveFile) async {
+        isWorking = true
+        statusMessage = "Mengunduh \(file.name) dari iCloud…"
+        defer {
+            isWorking = false
+            statusMessage = ""
+        }
+        do {
+            let localURL = try await iCloudStore.downloadFile(file)
+            downloadedURL = localURL
+            downloadedFileName = file.name
+            statusMessage = "Unduhan siap. Gunakan tombol Bagikan/Simpan ke Files."
         } catch {
             errorMessage = error.localizedDescription
         }
@@ -215,6 +245,81 @@ final class DriveSpaceViewModel: ObservableObject {
         pendingPhotoDeletionCount = 0
         showDeleteConfirmation = false
         statusMessage = "Foto asli tetap disimpan di iPhone. Backup di Drive tetap tersedia."
+    }
+
+    func refreshSelectedStorage() async {
+        switch selectedDestination {
+        case .googleDrive:
+            await refreshDriveData()
+        case .iCloudDrive:
+            await refreshICloudData()
+        }
+    }
+
+    func refreshICloudData() async {
+        do {
+            let latestFiles = try await iCloudStore.listFiles()
+            iCloudFiles = latestFiles
+            iCloudIsAvailable = true
+            let waiting = latestFiles.filter { !$0.isUploaded }.count
+            if waiting == 0 {
+                iCloudStatusMessage = "iCloud Drive aktif • \(latestFiles.count) file tersimpan."
+            } else {
+                iCloudStatusMessage = "\(latestFiles.count) file terdaftar • \(waiting) menunggu sinkronisasi iCloud."
+            }
+        } catch {
+            iCloudFiles = []
+            iCloudIsAvailable = false
+            iCloudStatusMessage = error.localizedDescription
+        }
+    }
+
+    private func uploadMediaToICloud(_ pickedItems: [PickedMedia]) async {
+        isWorking = true
+        statusMessage = "Menyiapkan backup ke iCloud Drive…"
+        defer { isWorking = false }
+
+        do {
+            var uploadedCount = 0
+            for (index, media) in pickedItems.enumerated() {
+                statusMessage = "Menyalin ke iCloud \(index + 1) dari \(pickedItems.count): \(media.name)"
+                _ = try await iCloudStore.uploadFile(from: media.url, fileName: media.name)
+                uploadedCount += 1
+                try? FileManager.default.removeItem(at: media.url)
+            }
+            await refreshICloudData()
+            statusMessage = "\(uploadedCount) file sudah disalin ke folder iCloud Drive/DriveSpace Backup. Sinkronisasi ke perangkat lain dilanjutkan oleh iCloud."
+        } catch {
+            errorMessage = "Backup iCloud berhenti. File asli di Perpustakaan Foto tidak dihapus.\n\(error.localizedDescription)"
+            statusMessage = ""
+            await refreshICloudData()
+        }
+    }
+
+    private func uploadDocumentsToICloud(_ urls: [URL]) async {
+        isWorking = true
+        statusMessage = "Menyiapkan file ke iCloud Drive…"
+        defer { isWorking = false }
+
+        do {
+            var uploadedCount = 0
+            for (index, sourceURL) in urls.enumerated() {
+                let temporaryURL = try copyImportedFileToTemporaryDirectory(sourceURL)
+                defer { try? FileManager.default.removeItem(at: temporaryURL) }
+                statusMessage = "Menyalin ke iCloud \(index + 1) dari \(urls.count): \(sourceURL.lastPathComponent)"
+                _ = try await iCloudStore.uploadFile(
+                    from: temporaryURL,
+                    fileName: sourceURL.lastPathComponent
+                )
+                uploadedCount += 1
+            }
+            await refreshICloudData()
+            statusMessage = "\(uploadedCount) file sudah disalin ke folder iCloud Drive/DriveSpace Backup. Sinkronisasi ke perangkat lain dilanjutkan oleh iCloud."
+        } catch {
+            errorMessage = "Backup iCloud berhenti. File sumber tidak dihapus.\n\(error.localizedDescription)"
+            statusMessage = ""
+            await refreshICloudData()
+        }
     }
 
     private func makeDriveAPI() async throws -> GoogleDriveAPI {
