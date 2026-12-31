@@ -257,7 +257,7 @@ final class DriveSpaceViewModel: ObservableObject {
 
     func deleteGoogleBackupFile(_ file: DriveFile) async {
         isWorking = true
-        statusMessage = "Menghapus \\(file.name) dari Google Drive…"
+        statusMessage = "Menghapus \(file.name) dari Google Drive…"
         defer { isWorking = false; statusMessage = "" }
         do {
             let api = try await makeDriveAPI()
@@ -266,9 +266,9 @@ final class DriveSpaceViewModel: ObservableObject {
             fileThumbnails.removeValue(forKey: file.id)
             let latestQuota = try await api.fetchQuota()
             quota = latestQuota.storageQuota
-            statusMessage = "File \\(file.name) berhasil dihapus dari Google Drive."
+            statusMessage = "File \(file.name) berhasil dihapus dari Google Drive."
         } catch {
-            errorMessage = "File gagal dihapus dari Google Drive.\\n\\(error.localizedDescription)"
+            errorMessage = "File gagal dihapus dari Google Drive.\n\(error.localizedDescription)"
         }
     }
 
@@ -376,14 +376,14 @@ final class DriveSpaceViewModel: ObservableObject {
 
     func deleteICloudBackupFile(_ file: ICloudDriveFile) async {
         isWorking = true
-        statusMessage = "Menghapus \\(file.name) dari iCloud Drive…"
+        statusMessage = "Menghapus \(file.name) dari iCloud Drive…"
         defer { isWorking = false; statusMessage = "" }
         do {
             try await iCloudStore.deleteFile(file)
             iCloudFiles.removeAll { $0.id == file.id }
-            statusMessage = "File \\(file.name) berhasil dihapus dari folder DriveSpace di iCloud."
+            statusMessage = "File \(file.name) berhasil dihapus dari folder DriveSpace di iCloud."
         } catch {
-            errorMessage = "File gagal dihapus dari iCloud Drive.\\n\\(error.localizedDescription)"
+            errorMessage = "File gagal dihapus dari iCloud Drive.\n\(error.localizedDescription)"
         }
     }
 
@@ -431,7 +431,7 @@ final class DriveSpaceViewModel: ObservableObject {
             if !isSignedIn {
                 selectedDestination = .iCloudDrive
             }
-            let waiting = latestFiles.filter { !$0.isUploaded }.count
+            let waiting = latestFiles.filter { !$0.isDirectory && !$0.isUploaded }.count
             if waiting == 0 {
                 iCloudStatusMessage = "iCloud Drive aktif • \(latestFiles.count) file tersimpan."
             } else {
