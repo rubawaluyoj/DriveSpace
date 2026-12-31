@@ -37,7 +37,9 @@ DriveSpace sekarang menyediakan dua tujuan penyimpanan: Google Drive dan iCloud 
 
 File workflow Codemagic yang ada saat ini menghasilkan **IPA unsigned** untuk proses sideload. IPA unsigned atau proses signing ulang yang tidak membawa entitlement iCloud yang sah tidak dapat mengaktifkan sinkronisasi iCloud. Jadi, meskipun source sudah memiliki implementasi dan entitlement, sinkronisasi baru benar-benar aktif setelah App ID dan build ditandatangani dengan konfigurasi iCloud yang sesuai. Apple menyatakan bahwa integrasi capability seperti iCloud memerlukan keanggotaan Apple Developer Program aktif; Personal Team gratis tidak cukup untuk mengaktifkan capability iCloud. Lihat [persyaratan akun developer Apple](https://developer.apple.com/help/account/membership/program-enrollment/).
 
-DriveSpace tidak menghapus foto asli saat menyimpan ke iCloud. Status file akan ditampilkan sebagai **Menunggu sinkronisasi iCloud** sampai sistem menandai bahwa file sudah diunggah. Kuota iCloud mengikuti paket iCloud milik Apple Account; aplikasi tidak menampilkan angka kuota karena API iCloud Documents yang dipakai di sini tidak menyediakan pembacaan kuota akun.
+DriveSpace tidak membuat ruang iCloud terpisah. File dalam container iCloud Documents menggunakan kuota iCloud yang sama dengan Photos, iCloud Drive, backup perangkat, dan layanan Apple Account lainnya. File aplikasi akan tampak dalam folder iCloud Drive/DriveSpace; pengguna dapat memeriksa total penggunaan melalui Pengaturan iPhone → nama Anda → iCloud → Kelola Penyimpanan. iCloud Documents tidak menggabungkan kuota Google Drive dengan iCloud; kedua penyedia tetap memiliki kuota masing-masing.
+
+DriveSpace tidak menghapus foto asli saat menyimpan ke iCloud. Status file akan ditampilkan sebagai **Menunggu sinkronisasi iCloud** sampai sistem menandai bahwa file sudah diunggah. Aplikasi tidak menampilkan angka total/ruang kosong iCloud karena API iCloud Documents yang digunakan tidak menyediakan pembacaan kuota akun.
 
 ## 1. Siapkan Google Drive API dan OAuth
 
