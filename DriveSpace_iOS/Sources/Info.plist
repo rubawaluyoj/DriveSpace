@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleDisplayName</key>
+    <string>DriveSpace</string>
+    <key>CFBundleName</key>
+    <string>DriveSpace</string>
+    <key>GIDClientID</key>
+    <string>REPLACE_WITH_IOS_OAUTH_CLIENT_ID</string>
+    <key>CFBundleURLTypes</key>
+    <array>
+        <dict>
+            <key>CFBundleURLSchemes</key>
+            <array>
+                <string>com.googleusercontent.apps.REPLACE_WITH_REVERSED_CLIENT_ID</string>
+            </array>
+        </dict>
+    </array>
+    <key>NSPhotoLibraryUsageDescription</key>
+    <string>DriveSpace memerlukan akses foto untuk membackup dan, hanya atas persetujuan Anda, menghapus foto asli yang sudah berhasil dicadangkan.</string>
+    <key>NSPhotoLibraryAddUsageDescription</key>
+    <string>DriveSpace memerlukan izin perpustakaan foto untuk mengelola foto yang Anda pilih setelah backup.</string>
+    <key>UILaunchScreen</key>
+    <dict/>
+</dict>
+</plist>

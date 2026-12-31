@@ -1,0 +1,46 @@
+name: DriveSpace
+options:
+  bundleIdPrefix: com.rubawaluyoj
+  deploymentTarget:
+    iOS: "17.0"
+  createIntermediateGroups: true
+  generateEmptyDirectories: true
+
+packages:
+  GoogleSignIn:
+    url: https://github.com/google/GoogleSignIn-iOS
+    from: 10.1.0
+
+targets:
+  DriveSpace:
+    type: application
+    platform: iOS
+    sources:
+      - path: Sources
+        excludes:
+          - Info.plist
+    dependencies:
+      - package: GoogleSignIn
+        product: GoogleSignIn
+    info:
+      path: Sources/Info.plist
+      properties:
+        CFBundleDisplayName: DriveSpace
+        CFBundleName: DriveSpace
+        GIDClientID: REPLACE_WITH_IOS_OAUTH_CLIENT_ID
+        CFBundleURLTypes:
+          - CFBundleURLSchemes:
+              - com.googleusercontent.apps.REPLACE_WITH_REVERSED_CLIENT_ID
+        NSPhotoLibraryUsageDescription: DriveSpace memerlukan akses foto untuk membackup dan, hanya atas persetujuan Anda, menghapus foto asli yang sudah berhasil dicadangkan.
+        NSPhotoLibraryAddUsageDescription: DriveSpace memerlukan izin perpustakaan foto untuk mengelola foto yang Anda pilih setelah backup.
+        UILaunchScreen: {}
+        UIUserInterfaceStyle: Automatic
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.rubawaluyoj.drivespace
+        PRODUCT_NAME: DriveSpace
+        SWIFT_VERSION: "5.0"
+        IPHONEOS_DEPLOYMENT_TARGET: "17.0"
+        TARGETED_DEVICE_FAMILY: "1"
+        CODE_SIGN_STYLE: Automatic
+        ENABLE_PREVIEWS: YES
