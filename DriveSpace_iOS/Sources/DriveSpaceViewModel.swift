@@ -80,6 +80,9 @@ final class DriveSpaceViewModel: ObservableObject {
         pendingPhotoIdentifiers = []
         pendingPhotoDeletionCount = 0
         downloadedURL = nil
+        if iCloudIsAvailable {
+            selectedDestination = .iCloudDrive
+        }
     }
 
     func refreshDriveData() async {
