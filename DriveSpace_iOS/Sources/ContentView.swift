@@ -205,14 +205,12 @@ struct ContentView: View {
                         if model.files.isEmpty {
                             emptyFilesCard
                         } else {
-                            VStack(spacing: 0) {
+                            LazyVGrid(columns: compactGridColumns, alignment: .leading, spacing: 9) {
                                 ForEach(model.files) { file in
-                                    fileRow(file)
-                                    if file.id != model.files.last?.id {
-                                        Divider().overlay(.white.opacity(0.08)).padding(.leading, 58)
-                                    }
+                                    googleFileTile(file)
                                 }
                             }
+                            .padding(9)
                             .background(.white.opacity(0.055), in: RoundedRectangle(cornerRadius: 18))
                         }
                     } else {
@@ -271,6 +269,68 @@ struct ContentView: View {
             if newValue == .iCloudDrive {
                 Task { await model.refreshICloudData() }
             }
+        }
+    }
+
+    private var compactGridColumns: [GridItem] {
+        Array(repeating: GridItem(.flexible(), spacing: 9), count: 3)
+    }
+
+    private func googleFileTile(_ file: DriveFile) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            ZStack(alignment: .topTrailing) {
+                Group {
+                    if let thumbnail = model.fileThumbnails[file.id] {
+                        Image(uiImage: thumbnail)
+                            .resizable()
+                            .scaledToFill()
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 96)
+                            .clipped()
+                    } else {
+                        RoundedRectangle(cornerRadius: 11)
+                            .fill(.white.opacity(0.075))
+                            .frame(height: 96)
+                            .overlay {
+                                Image(systemName: iconFor(mimeType: file.mimeType))
+                                    .font(.system(size: 28, weight: .medium))
+                                    .foregroundStyle(.cyan)
+                            }
+                    }
+                }
+                .clipShape(RoundedRectangle(cornerRadius: 11))
+
+                Button {
+                    Task { await model.download(file) }
+                } label: {
+                    Image(systemName: "arrow.down.circle.fill")
+                        .font(.title3)
+                        .symbolRenderingMode(.palette)
+                        .foregroundStyle(.white, .cyan)
+                        .padding(4)
+                        .background(.black.opacity(0.48), in: Circle())
+                }
+                .disabled(model.isWorking || file.isGoogleDocument)
+                .padding(5)
+            }
+
+            Text(file.name)
+                .font(.caption2.weight(.medium))
+                .foregroundStyle(.white.opacity(0.92))
+                .lineLimit(2)
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, minHeight: 28, maxHeight: 28, alignment: .topLeading)
+
+            Text(file.byteCount.driveSpaceFormatted)
+                .font(.system(size: 10))
+                .foregroundStyle(.white.opacity(0.50))
+                .lineLimit(1)
+        }
+        .padding(6)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.white.opacity(0.045), in: RoundedRectangle(cornerRadius: 13))
+        .task {
+            await model.loadThumbnail(for: file)
         }
     }
 
