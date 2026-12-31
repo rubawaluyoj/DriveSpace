@@ -20,6 +20,8 @@ final class DriveSpaceViewModel: ObservableObject {
     @Published var downloadedFileName: String?
     @Published var selectedDestination: BackupDestination = .googleDrive
     @Published var iCloudFiles: [ICloudDriveFile] = []
+    @Published var googleFolderStack: [DriveFile] = []
+    @Published var iCloudFolderStack: [ICloudDriveFile] = []
     @Published var iCloudIsAvailable = false
     @Published var iCloudStatusMessage = "Memeriksa iCloud Drive…"
     @Published var fileThumbnails: [String: UIImage] = [:]
@@ -28,6 +30,10 @@ final class DriveSpaceViewModel: ObservableObject {
     private let iCloudStore = ICloudDriveStore()
     private var backupFolderID: String?
     private var pendingPhotoIdentifiers: [String] = []
+
+    var googleRootFolderID: String? { backupFolderID }
+    var currentGoogleFolderID: String? { googleFolderStack.last?.id ?? backupFolderID }
+    var currentICloudFolderURL: URL? { iCloudFolderStack.last?.url }
 
     func restoreSignIn() async {
         guard Self.oauthIsConfigured else { return }
@@ -81,6 +87,7 @@ final class DriveSpaceViewModel: ObservableObject {
         quota = nil
         files = []
         backupFolderID = nil
+        googleFolderStack = []
         pendingPhotoIdentifiers = []
         pendingPhotoDeletionCount = 0
         downloadedURL = nil
@@ -101,7 +108,8 @@ final class DriveSpaceViewModel: ObservableObject {
             let api = try await makeDriveAPI()
             async let fetchedQuota = api.fetchQuota()
             let folderID = try await api.ensureBackupFolder()
-            let fetchedFiles = try await api.listFiles(in: folderID)
+            let listingFolderID = googleFolderStack.last?.id ?? folderID
+            let fetchedFiles = try await api.listFiles(in: listingFolderID)
             let quotaResult = try await fetchedQuota
             backupFolderID = folderID
             quota = quotaResult.storageQuota
@@ -127,7 +135,8 @@ final class DriveSpaceViewModel: ObservableObject {
         }
         do {
             let api = try await makeDriveAPI()
-            let folderID = try await backupFolder(api: api)
+            let rootFolderID = try await backupFolder(api: api)
+            let folderID = googleFolderStack.last?.id ?? rootFolderID
             var successfulCount = 0
             for (index, media) in pickedItems.enumerated() {
                 statusMessage = "Mengunggah \(index + 1) dari \(pickedItems.count): \(media.name)"
@@ -170,7 +179,8 @@ final class DriveSpaceViewModel: ObservableObject {
         }
         do {
             let api = try await makeDriveAPI()
-            let folderID = try await backupFolder(api: api)
+            let rootFolderID = try await backupFolder(api: api)
+            let folderID = googleFolderStack.last?.id ?? rootFolderID
             for (index, sourceURL) in urls.enumerated() {
                 let temporaryURL = try copyImportedFileToTemporaryDirectory(sourceURL)
                 defer { try? FileManager.default.removeItem(at: temporaryURL) }
@@ -262,6 +272,108 @@ final class DriveSpaceViewModel: ObservableObject {
         }
     }
 
+    func openGoogleFolder(_ folder: DriveFile) async {
+        guard folder.isFolder else { return }
+        googleFolderStack.append(folder)
+        await refreshDriveData()
+    }
+
+    func goToGoogleRootFolder() async {
+        googleFolderStack.removeAll()
+        await refreshDriveData()
+    }
+
+    func goToGoogleParentFolder() async {
+        guard !googleFolderStack.isEmpty else { return }
+        googleFolderStack.removeLast()
+        await refreshDriveData()
+    }
+
+    func openICloudFolder(_ folder: ICloudDriveFile) async {
+        guard folder.isDirectory else { return }
+        iCloudFolderStack.append(folder)
+        await refreshICloudData()
+    }
+
+    func goToICloudRootFolder() async {
+        iCloudFolderStack.removeAll()
+        await refreshICloudData()
+    }
+
+    func goToICloudParentFolder() async {
+        guard !iCloudFolderStack.isEmpty else { return }
+        iCloudFolderStack.removeLast()
+        await refreshICloudData()
+    }
+
+    func createFolder(named name: String) async {
+        let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedName.isEmpty else {
+            errorMessage = "Masukkan nama folder."
+            return
+        }
+        isWorking = true
+        statusMessage = "Membuat folder…"
+        defer { isWorking = false }
+        do {
+            switch selectedDestination {
+            case .googleDrive:
+                let api = try await makeDriveAPI()
+                let rootID = try await backupFolder(api: api)
+                let parentID = googleFolderStack.last?.id ?? rootID
+                _ = try await api.createFolder(named: trimmedName, in: parentID)
+                files = try await api.listFiles(in: parentID)
+            case .iCloudDrive:
+                _ = try await iCloudStore.createFolder(named: trimmedName, in: currentICloudFolderURL)
+                iCloudFiles = try await iCloudStore.listFiles(in: currentICloudFolderURL)
+            }
+            statusMessage = "Folder “\(trimmedName)” berhasil dibuat."
+        } catch {
+            errorMessage = "Folder gagal dibuat.\n\(error.localizedDescription)"
+        }
+    }
+
+    func moveGoogleFiles(_ fileIDs: [String], to destinationFolderID: String?) async {
+        guard !fileIDs.isEmpty else { return }
+        isWorking = true
+        statusMessage = "Memindahkan \(fileIDs.count) file…"
+        defer { isWorking = false }
+        do {
+            let api = try await makeDriveAPI()
+            let rootID = try await backupFolder(api: api)
+            let sourceID = googleFolderStack.last?.id ?? rootID
+            let targetID = destinationFolderID ?? rootID
+            guard sourceID != targetID else {
+                statusMessage = "File sudah berada di folder tujuan."
+                return
+            }
+            for fileID in fileIDs {
+                try await api.moveFile(id: fileID, fromParentID: sourceID, toParentID: targetID)
+            }
+            files = try await api.listFiles(in: sourceID)
+            statusMessage = "\(fileIDs.count) file berhasil dipindahkan."
+        } catch {
+            errorMessage = "Pemindahan file Google Drive gagal.\n\(error.localizedDescription)"
+        }
+    }
+
+    func moveICloudFiles(_ fileIDs: [String], to destinationFolderURL: URL?) async {
+        guard !fileIDs.isEmpty else { return }
+        isWorking = true
+        statusMessage = "Memindahkan \(fileIDs.count) file…"
+        defer { isWorking = false }
+        do {
+            let selectedFiles = iCloudFiles.filter { fileIDs.contains($0.id) && !$0.isDirectory }
+            for file in selectedFiles {
+                try await iCloudStore.moveFile(file, to: destinationFolderURL)
+            }
+            iCloudFiles = try await iCloudStore.listFiles(in: currentICloudFolderURL)
+            statusMessage = "\(selectedFiles.count) file berhasil dipindahkan."
+        } catch {
+            errorMessage = "Pemindahan file iCloud gagal.\n\(error.localizedDescription)"
+        }
+    }
+
     func deleteICloudBackupFile(_ file: ICloudDriveFile) async {
         isWorking = true
         statusMessage = "Menghapus \\(file.name) dari iCloud Drive…"
@@ -313,7 +425,7 @@ final class DriveSpaceViewModel: ObservableObject {
 
     func refreshICloudData() async {
         do {
-            let latestFiles = try await iCloudStore.listFiles()
+            let latestFiles = try await iCloudStore.listFiles(in: currentICloudFolderURL)
             iCloudFiles = latestFiles
             iCloudIsAvailable = true
             if !isSignedIn {
@@ -341,7 +453,7 @@ final class DriveSpaceViewModel: ObservableObject {
             var uploadedCount = 0
             for (index, media) in pickedItems.enumerated() {
                 statusMessage = "Menyalin ke iCloud \(index + 1) dari \(pickedItems.count): \(media.name)"
-                _ = try await iCloudStore.uploadFile(from: media.url, fileName: media.name)
+                _ = try await iCloudStore.uploadFile(from: media.url, fileName: media.name, in: currentICloudFolderURL)
                 uploadedCount += 1
                 try? FileManager.default.removeItem(at: media.url)
             }
@@ -367,7 +479,8 @@ final class DriveSpaceViewModel: ObservableObject {
                 statusMessage = "Menyalin ke iCloud \(index + 1) dari \(urls.count): \(sourceURL.lastPathComponent)"
                 _ = try await iCloudStore.uploadFile(
                     from: temporaryURL,
-                    fileName: sourceURL.lastPathComponent
+                    fileName: sourceURL.lastPathComponent,
+                    in: currentICloudFolderURL
                 )
                 uploadedCount += 1
             }
@@ -411,7 +524,7 @@ final class DriveSpaceViewModel: ObservableObject {
     private func reloadFilesAndQuota(api: GoogleDriveAPI, folderID: String) async {
         do {
             async let latestQuota = api.fetchQuota()
-            let latestFiles = try await api.listFiles(in: folderID)
+            let latestFiles = try await api.listFiles(in: googleFolderStack.last?.id ?? folderID)
             let quotaResult = try await latestQuota
             files = latestFiles
             quota = quotaResult.storageQuota
