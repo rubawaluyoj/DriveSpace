@@ -273,61 +273,72 @@ struct ContentView: View {
     }
 
     private var compactGridColumns: [GridItem] {
-        Array(repeating: GridItem(.flexible(), spacing: 9), count: 3)
+        Array(
+            repeating: GridItem(.flexible(minimum: 0), spacing: 10, alignment: .top),
+            count: 3
+        )
     }
 
     private func googleFileTile(_ file: DriveFile) -> some View {
-        VStack(alignment: .leading, spacing: 5) {
-            ZStack(alignment: .topTrailing) {
-                Group {
-                    if let thumbnail = model.fileThumbnails[file.id] {
-                        Image(uiImage: thumbnail)
-                            .resizable()
-                            .scaledToFill()
-                            .frame(maxWidth: .infinity)
-                            .frame(height: 96)
-                            .clipped()
-                    } else {
-                        RoundedRectangle(cornerRadius: 11)
-                            .fill(.white.opacity(0.075))
-                            .frame(height: 96)
-                            .overlay {
-                                Image(systemName: iconFor(mimeType: file.mimeType))
-                                    .font(.system(size: 28, weight: .medium))
-                                    .foregroundStyle(.cyan)
-                            }
+        VStack(alignment: .leading, spacing: 6) {
+            // GeometryReader constrains every thumbnail to its own grid cell.
+            // This prevents wide source images from expanding over neighbouring cards.
+            GeometryReader { geometry in
+                ZStack(alignment: .topTrailing) {
+                    Group {
+                        if let thumbnail = model.fileThumbnails[file.id] {
+                            Image(uiImage: thumbnail)
+                                .resizable()
+                                .scaledToFill()
+                                .frame(
+                                    width: geometry.size.width,
+                                    height: geometry.size.height
+                                )
+                                .clipped()
+                        } else {
+                            RoundedRectangle(cornerRadius: 10)
+                                .fill(.white.opacity(0.075))
+                                .overlay {
+                                    Image(systemName: iconFor(mimeType: file.mimeType))
+                                        .font(.system(size: 27, weight: .medium))
+                                        .foregroundStyle(.cyan)
+                                }
+                        }
                     }
-                }
-                .clipShape(RoundedRectangle(cornerRadius: 11))
+                    .frame(width: geometry.size.width, height: geometry.size.height)
+                    .clipped()
+                    .clipShape(RoundedRectangle(cornerRadius: 10))
 
-                Button {
-                    Task { await model.download(file) }
-                } label: {
-                    Image(systemName: "arrow.down.circle.fill")
-                        .font(.title3)
-                        .symbolRenderingMode(.palette)
-                        .foregroundStyle(.white, .cyan)
-                        .padding(4)
-                        .background(.black.opacity(0.48), in: Circle())
+                    Button {
+                        Task { await model.download(file) }
+                    } label: {
+                        Image(systemName: "arrow.down.circle.fill")
+                            .font(.system(size: 23))
+                            .symbolRenderingMode(.palette)
+                            .foregroundStyle(.white, .cyan)
+                            .background(.black.opacity(0.52), in: Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(model.isWorking || file.isGoogleDocument)
+                    .padding(5)
                 }
-                .disabled(model.isWorking || file.isGoogleDocument)
-                .padding(5)
             }
+            .aspectRatio(4.0 / 3.0, contentMode: .fit)
 
             Text(file.name)
                 .font(.caption2.weight(.medium))
                 .foregroundStyle(.white.opacity(0.92))
                 .lineLimit(2)
                 .multilineTextAlignment(.leading)
-                .frame(maxWidth: .infinity, minHeight: 28, maxHeight: 28, alignment: .topLeading)
+                .frame(maxWidth: .infinity, height: 30, alignment: .topLeading)
 
             Text(file.byteCount.driveSpaceFormatted)
                 .font(.system(size: 10))
-                .foregroundStyle(.white.opacity(0.50))
+                .foregroundStyle(.white.opacity(0.52))
                 .lineLimit(1)
         }
-        .padding(6)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(7)
+        .frame(maxWidth: .infinity, alignment: .topLeading)
         .background(.white.opacity(0.045), in: RoundedRectangle(cornerRadius: 13))
         .task {
             await model.loadThumbnail(for: file)
