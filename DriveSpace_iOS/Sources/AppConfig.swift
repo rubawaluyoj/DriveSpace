@@ -14,6 +14,7 @@ enum AppConfig {
             && clientID.hasSuffix(".apps.googleusercontent.com")
     }
 
+    static let iCloudContainerIdentifier = "iCloud.com.rubawaluyoj.drivespace"
     static let driveScope = "https://www.googleapis.com/auth/drive.file"
     static let appFolderName = "DriveSpace Backup"
 }
