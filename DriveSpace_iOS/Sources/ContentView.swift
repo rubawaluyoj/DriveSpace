@@ -6,6 +6,7 @@ struct ContentView: View {
     @State private var showPhotoPicker = false
     @State private var showFileImporter = false
     @State private var showSignOutConfirmation = false
+    @AppStorage("driveSpaceVirtualICloudGB") private var virtualICloudGB = 100
 
     var body: some View {
         NavigationStack {
@@ -173,6 +174,7 @@ struct ContentView: View {
                 } else {
                     iCloudStatusCard
                 }
+                virtualStorageCard
                 VStack(alignment: .leading, spacing: 12) {
                     Text("Pindahkan ke cloud")
                         .font(.headline)
@@ -393,6 +395,60 @@ struct ContentView: View {
             in: RoundedRectangle(cornerRadius: 20)
         )
         .overlay(RoundedRectangle(cornerRadius: 20).stroke(.white.opacity(0.10), lineWidth: 1))
+    }
+
+    private var virtualStorageCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 12) {
+                Image(systemName: "icloud.and.arrow.up")
+                    .font(.system(size: 28))
+                    .foregroundStyle(.cyan)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Kapasitas iCloud Virtual")
+                        .font(.headline)
+                        .foregroundStyle(.white)
+                    Text("Tampilan simulasi di DriveSpace")
+                        .font(.caption)
+                        .foregroundStyle(.white.opacity(0.58))
+                }
+                Spacer()
+                Text("\(virtualICloudGB) GB")
+                    .font(.system(size: 23, weight: .bold, design: .rounded))
+                    .foregroundStyle(.cyan)
+                    .monospacedDigit()
+            }
+
+            HStack {
+                Text("Atur kapasitas virtual")
+                    .font(.caption)
+                    .foregroundStyle(.white.opacity(0.7))
+                Spacer()
+                Stepper(
+                    " ",
+                    value: $virtualICloudGB,
+                    in: 50...2000,
+                    step: 50
+                )
+                .labelsHidden()
+                .tint(.cyan)
+            }
+
+            Text("Angka ini hanya simulasi kapasitas di dalam DriveSpace. Ini bukan kuota Apple/iCloud, tidak menambah ruang di Pengaturan iPhone, dan tidak menyediakan ruang upload tambahan. File tetap harus tersimpan di iCloud atau Google Drive dengan kuota asli yang tersedia.")
+                .font(.caption2)
+                .foregroundStyle(.white.opacity(0.58))
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(18)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            LinearGradient(
+                colors: [Color(red: 0.10, green: 0.20, blue: 0.34), Color(red: 0.08, green: 0.12, blue: 0.24)],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            ),
+            in: RoundedRectangle(cornerRadius: 20)
+        )
+        .overlay(RoundedRectangle(cornerRadius: 20).stroke(.cyan.opacity(0.22), lineWidth: 1))
     }
 
     private var quotaCard: some View {
