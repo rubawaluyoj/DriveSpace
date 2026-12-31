@@ -382,6 +382,9 @@ struct ContentView: View {
             Text("Folder: iCloud Drive/DriveSpace/DriveSpace Backup")
                 .font(.caption2)
                 .foregroundStyle(.white.opacity(0.48))
+            Text("File memakai kuota iCloud utama Apple Account Anda. Cek pemakaian di Pengaturan iPhone → nama Anda → iCloud → Kelola Penyimpanan.")
+                .font(.caption2)
+                .foregroundStyle(.white.opacity(0.48))
         }
         .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)
