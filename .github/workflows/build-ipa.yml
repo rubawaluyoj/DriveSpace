@@ -19,6 +19,9 @@ jobs:
       - name: Extract DriveSpace source archive
         run: unzip -q DriveSpace_iOS_Source.zip -d workspace
 
+      - name: Apply Swift compiler fix
+        run: cp build-fixes/PhotoDeletionService.swift workspace/DriveSpace_iOS/Sources/PhotoDeletionService.swift
+
       - name: Install XcodeGen
         run: brew install xcodegen
 
