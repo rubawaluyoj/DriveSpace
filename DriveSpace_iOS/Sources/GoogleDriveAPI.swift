@@ -51,6 +51,36 @@ struct GoogleDriveAPI {
         return folder.id
     }
 
+    func createFolder(named name: String, in parentID: String) async throws -> DriveFile {
+        var request = URLRequest(url: URL(string: "https://www.googleapis.com/drive/v3/files?fields=id,name,mimeType,size,modifiedTime,webViewLink,thumbnailLink")!)
+        request.httpMethod = "POST"
+        request.setValue("Bearer \(accessToken)", forHTTPHeaderField: "Authorization")
+        request.setValue("application/json; charset=UTF-8", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONSerialization.data(withJSONObject: [
+            "name": name,
+            "mimeType": "application/vnd.google-apps.folder",
+            "parents": [parentID]
+        ])
+        let (data, response) = try await session.data(for: request)
+        try validate(response, data: data)
+        return try JSONDecoder().decode(DriveFile.self, from: data)
+    }
+
+    func moveFile(id: String, fromParentID: String, toParentID: String) async throws {
+        guard fromParentID != toParentID else { return }
+        var components = URLComponents(string: "https://www.googleapis.com/drive/v3/files/\(id)")!
+        components.queryItems = [
+            URLQueryItem(name: "addParents", value: toParentID),
+            URLQueryItem(name: "removeParents", value: fromParentID),
+            URLQueryItem(name: "fields", value: "id,name,mimeType")
+        ]
+        var request = URLRequest(url: components.url!)
+        request.httpMethod = "PATCH"
+        request.setValue("Bearer \(accessToken)", forHTTPHeaderField: "Authorization")
+        let (data, response) = try await session.data(for: request)
+        try validate(response, data: data)
+    }
+
     func listFiles(in folderID: String) async throws -> [DriveFile] {
         var components = URLComponents(string: "https://www.googleapis.com/drive/v3/files")!
         components.queryItems = [
