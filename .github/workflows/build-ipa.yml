@@ -22,6 +22,8 @@ jobs:
           set -euo pipefail
           cp ../build-fixes/PhotoDeletionService.swift Sources/PhotoDeletionService.swift
           xcodegen generate
+          test -f DriveSpace.entitlements
+          plutil -lint DriveSpace.entitlements
           plutil -lint Sources/Info.plist
           CLIENT_ID=$(/usr/libexec/PlistBuddy -c 'Print :GIDClientID' Sources/Info.plist)
           URL_SCHEME=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleURLTypes:0:CFBundleURLSchemes:0' Sources/Info.plist)
