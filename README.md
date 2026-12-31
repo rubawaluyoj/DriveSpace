@@ -1,6 +1,6 @@
 # DriveSpace iOS
 
-Source code aplikasi native iPhone (SwiftUI) tersedia dalam arsip **[DriveSpace_iOS_Source.zip](./DriveSpace_iOS_Source.zip)**.
+Source code aplikasi native iPhone (SwiftUI) aktif berada di folder **[DriveSpace_iOS/](./DriveSpace_iOS/)**. Arsip **[DriveSpace_iOS_Source.zip](./DriveSpace_iOS_Source.zip)** adalah arsip lama dan tidak dipakai oleh proses build.
 
 ## Build IPA dari Windows dengan Codemagic
 
@@ -8,7 +8,7 @@ Repository ini sudah dilengkapi file `codemagic.yaml` di root. Codemagic akan me
 
 1. Buka aplikasi DriveSpace yang sudah pernah ditambahkan di akun Codemagic.
 2. Pastikan repository GitHub `rubawaluyoj/DriveSpace` dan branch `main` yang terhubung.
-3. Pilih **Start new build**, workflow **DriveSpace iOS - Unsigned IPA for Sideloadly**, lalu branch `main`.
+3. Pilih **Start new build**, workflow **DriveSpace iOS - Google OAuth IPA**, lalu branch `main`.
 4. Setelah build berhasil, buka bagian **Artifacts** dan unduh `DriveSpace.ipa`.
 5. Di Windows, buka Sideloadly, pilih IPA tersebut, lalu sign/install ke iPhone.
 
@@ -18,7 +18,7 @@ GitHub Actions otomatis pada push dinonaktifkan agar commit tidak terus memicu r
 
 ## Konfigurasi Google sebelum login
 
-Source di dalam ZIP masih memakai placeholder OAuth. Buat project di [Google Cloud Console](https://console.cloud.google.com/), aktifkan Google Drive API, buat OAuth Client ID tipe iOS untuk bundle ID `com.rubawaluyoj.drivespace`, lalu ikuti panduan rinci pada `DriveSpace_iOS/README_ID.md` setelah ZIP diekstrak.
+Folder source `DriveSpace_iOS/` telah berisi konfigurasi Client ID yang dipakai saat ini. Buat/kelola OAuth client tipe iOS di [Google Cloud Console](https://console.cloud.google.com/) untuk bundle ID `com.rubawaluyoj.drivespace`. Ikuti panduan `DriveSpace_iOS/README_ID.md`. Nilai OAuth harus diubah pada `DriveSpace_iOS/project.yml`; XcodeGen akan menghasilkan Info.plist dari file itu. Build Codemagic sekarang memakai folder source tersebut secara langsung dan tidak mengekstrak ZIP lama.
 
 Jangan pernah memasukkan password Google atau Apple ID ke repository. Jangan menghapus foto asli sebelum memastikan backup berhasil dan file dapat dibuka dari Google Drive.
 
