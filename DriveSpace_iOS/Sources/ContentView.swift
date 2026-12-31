@@ -6,6 +6,8 @@ struct ContentView: View {
     @State private var showPhotoPicker = false
     @State private var showFileImporter = false
     @State private var showSignOutConfirmation = false
+    @State private var pendingGoogleDelete: DriveFile?
+    @State private var pendingICloudDelete: ICloudDriveFile?
     @AppStorage("driveSpaceVirtualICloudGB") private var virtualICloudGB = 100
 
     var body: some View {
