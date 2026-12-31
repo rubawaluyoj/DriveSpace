@@ -12,7 +12,7 @@
     </array>
     <key>com.apple.developer.ubiquity-container-identifiers</key>
     <array>
-        <string>$(TeamIdentifierPrefix)iCloud.com.rubawaluyoj.drivespace</string>
+        <string>iCloud.com.rubawaluyoj.drivespace</string>
     </array>
 </dict>
 </plist>
