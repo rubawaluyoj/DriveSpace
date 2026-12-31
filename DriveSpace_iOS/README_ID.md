@@ -44,43 +44,34 @@ Catatan: Google Sign-In SDK memerlukan iOS OAuth Client ID serta URL scheme yang
 
 Buka folder `Sources`.
 
+### File `project.yml` (sumber konfigurasi build)
+
+Isi nilai `GIDClientID` dengan iOS Client ID dari Google Cloud Console.
+
+Isi `CFBundleURLSchemes` dengan iOS URL scheme / reversed client ID yang diberikan Google. Kedua nilai harus berasal dari OAuth client iOS yang sama.
+
+XcodeGen menulis ulang `Sources/Info.plist` setiap kali project dibuat. Karena itu, mengubah `Info.plist` saja tidak cukup; nilai di `project.yml` harus benar.
+
 ### File `AppConfig.swift`
 
-Ganti:
-
-```swift
-static let googleClientID = "REPLACE_WITH_IOS_OAUTH_CLIENT_ID"
-```
-
-menjadi Client ID iOS milik bos, misalnya formatnya:
-
-```swift
-static let googleClientID = "1234567890-abcde.apps.googleusercontent.com"
-```
+File ini membaca `GIDClientID` langsung dari Info.plist aplikasi yang sudah dibangun. Jangan menaruh Client ID kedua di file Swift karena dapat menyebabkan konfigurasi berbeda.
 
 ### File `Info.plist`
 
-Ganti isi `GIDClientID` dengan Client ID yang sama.
+File ini berisi nilai yang sama untuk build langsung. Saat Codemagic menjalankan XcodeGen, nilainya akan diselaraskan dari `project.yml`.
 
-Ganti scheme di `CFBundleURLSchemes` dengan reversed client ID persis dari Google Cloud Console. Format biasanya seperti:
+Gunakan Bundle ID `com.rubawaluyoj.drivespace` pada OAuth client iOS di Google Cloud Console. Jangan menggunakan contoh Client ID atau URL scheme milik project lain.
 
-```text
-com.googleusercontent.apps.1234567890-abcde
-```
+## 3. Build dari repository melalui Codemagic
 
-Jangan menggunakan contoh di atas sebagai kredensial; gunakan nilai dari project Google milik sendiri.
+Windows tidak memiliki Xcode. Toolchain resmi Apple untuk mengompilasi aplikasi iOS adalah Xcode yang berjalan di macOS. Repository ini menggunakan Codemagic untuk membangun aplikasi.
 
-## 3. Build dari Windows melalui GitHub Actions
+Folder `DriveSpace_iOS/` adalah source utama yang digunakan Codemagic. File `DriveSpace_iOS_Source.zip` hanya arsip cadangan; perubahan kode harus dilakukan pada folder `DriveSpace_iOS/`, bukan hanya pada ZIP. Workflow Codemagic memvalidasi Client ID dan URL scheme sebelum build, lalu memeriksa kembali konfigurasi pada hasil aplikasi.
 
-Windows tidak memiliki Xcode. Toolchain resmi Apple untuk mengompilasi aplikasi iOS adalah Xcode yang berjalan di macOS. Agar bos tetap bisa bekerja dari Windows, repository ini sudah disertai workflow GitHub yang memakai runner macOS untuk membuat IPA tanpa tanda tangan. Sideloadly akan menandatangani IPA saat instalasi.
-
-1. Buat repository GitHub baru, misalnya `DriveSpace-iOS`.
-2. Upload seluruh isi folder proyek ini ke repository tersebut, termasuk folder tersembunyi `.github/workflows`.
-3. Pastikan file `.github/workflows/build-ipa.yml` ikut terunggah. Di GitHub, aktifkan Actions bila diminta.
-4. Setiap push ke branch `main` atau `master` akan menjalankan build. Bos juga bisa membuka tab **Actions → Build DriveSpace IPA (unsigned for Sideloadly) → Run workflow**.
-5. Tunggu sampai workflow selesai dengan status hijau.
-6. Buka hasil workflow, bagian **Artifacts**, lalu download `DriveSpace-unsigned-IPA`.
-7. Ekstrak ZIP artifact. Di dalamnya terdapat `DriveSpace.ipa`.
+1. Pastikan repository `rubawaluyoj/DriveSpace` terhubung ke Codemagic.
+2. Pilih branch `main` dan workflow `DriveSpace iOS - Google OAuth IPA`.
+3. Setiap push ke branch `main` memicu build otomatis.
+4. Setelah sukses, unduh `DriveSpace.ipa` dari bagian **Artifacts** di hasil build Codemagic.
 
 
 ### Cara mengirim source dari PowerShell (opsional)
