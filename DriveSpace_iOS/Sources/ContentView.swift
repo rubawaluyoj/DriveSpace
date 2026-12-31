@@ -451,7 +451,7 @@ struct ContentView: View {
                 .multilineTextAlignment(.leading)
                 .frame(maxWidth: .infinity, minHeight: 30, maxHeight: 30, alignment: .topLeading)
 
-            Text(file.byteCount.driveSpaceFormatted)
+            Text(file.isFolder ? "Folder" : file.byteCount.driveSpaceFormatted)
                 .font(.system(size: 10))
                 .foregroundStyle(.white.opacity(0.52))
                 .lineLimit(1)
@@ -792,7 +792,7 @@ struct ContentView: View {
                     .font(.subheadline.weight(.medium))
                     .foregroundStyle(.white)
                     .lineLimit(1)
-                Text(file.byteCount.driveSpaceFormatted)
+                Text(file.isDirectory ? "Folder" : file.byteCount.driveSpaceFormatted)
                     .font(.caption)
                     .foregroundStyle(.white.opacity(0.48))
                 if !file.isDirectory {
@@ -830,7 +830,7 @@ struct ContentView: View {
             }
         }
         .padding(13)
-        .background(selectedICloudFileIDs.contains(file.id) ? .cyan.opacity(0.10) : .clear)
+        .background(selectedICloudFileIDs.contains(file.id) ? Color.cyan.opacity(0.10) : Color.clear)
     }
 
     private func mimeType(for fileName: String) -> String? {
