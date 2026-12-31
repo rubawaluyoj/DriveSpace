@@ -41,6 +41,9 @@ workflows:
           cd "$SOURCE_DIR"
           xcodegen generate
 
+          test -f "$SOURCE_DIR/DriveSpace.entitlements"
+          plutil -lint "$SOURCE_DIR/DriveSpace.entitlements"
+
           GENERATED_PLIST="$SOURCE_DIR/Sources/Info.plist"
           plutil -lint "$GENERATED_PLIST"
           CLIENT_ID=$(/usr/libexec/PlistBuddy -c 'Print :GIDClientID' "$GENERATED_PLIST")
