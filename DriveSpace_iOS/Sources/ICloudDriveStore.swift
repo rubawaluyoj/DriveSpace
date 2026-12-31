@@ -19,6 +19,20 @@ struct ICloudDriveStore {
         }.value
     }
 
+    func deleteFile(_ file: ICloudDriveFile) async throws {
+        try await Task.detached(priority: .utility) {
+            try Self.deleteFileSynchronously(file.url)
+        }.value
+    }
+
+    private static func deleteFileSynchronously(_ fileURL: URL) throws {
+        let fileManager = FileManager.default
+        guard fileURL.standardizedFileURL.path.hasPrefix(try backupDirectory().standardizedFileURL.path + "/") else {
+            throw DriveSpaceError.server("Lokasi file iCloud tidak valid.")
+        }
+        try fileManager.removeItem(at: fileURL)
+    }
+
     private static func backupDirectory() throws -> URL {
         let fileManager = FileManager.default
         guard fileManager.ubiquityIdentityToken != nil,
