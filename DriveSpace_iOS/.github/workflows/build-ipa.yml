@@ -1,16 +1,14 @@
-name: Build DriveSpace IPA (unsigned for Sideloadly)
+name: Build DriveSpace IPA (manual)
 
 on:
   workflow_dispatch:
-  push:
-    branches: [main, master]
 
 permissions:
   contents: read
 
 jobs:
   build:
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
@@ -18,27 +16,55 @@ jobs:
       - name: Install XcodeGen
         run: brew install xcodegen
 
-      - name: Generate Xcode project
-        run: xcodegen generate
+      - name: Generate project and validate OAuth configuration
+        run: |
+          set -euo pipefail
+          xcodegen generate
+          plutil -lint Sources/Info.plist
+          CLIENT_ID=$(/usr/libexec/PlistBuddy -c 'Print :GIDClientID' Sources/Info.plist)
+          URL_SCHEME=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleURLTypes:0:CFBundleURLSchemes:0' Sources/Info.plist)
+          case "$CLIENT_ID" in
+            ""|*REPLACE_WITH*) echo "OAuth Client ID missing in project.yml"; exit 1 ;;
+            *.apps.googleusercontent.com) ;;
+            *) echo "Invalid iOS OAuth Client ID format"; exit 1 ;;
+          esac
+          CLIENT_ID_PREFIX="${CLIENT_ID%.apps.googleusercontent.com}"
+          EXPECTED_URL_SCHEME="com.googleusercontent.apps.${CLIENT_ID_PREFIX}"
+          test "$URL_SCHEME" = "$EXPECTED_URL_SCHEME"
+
+      - name: Resolve Swift package dependencies
+        run: |
+          xcodebuild -resolvePackageDependencies \
+            -project DriveSpace.xcodeproj \
+            -scheme DriveSpace
 
       - name: Build iOS app without code signing
-        run: >-
-          xcodebuild
-          -project DriveSpace.xcodeproj
-          -scheme DriveSpace
-          -configuration Release
-          -sdk iphoneos
-          -destination 'generic/platform=iOS'
-          -derivedDataPath build
-          CODE_SIGNING_ALLOWED=NO
-          build
+        run: |
+          set -euo pipefail
+          xcodebuild \
+            -project DriveSpace.xcodeproj \
+            -scheme DriveSpace \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+          APP_PLIST="build/Build/Products/Release-iphoneos/DriveSpace.app/Info.plist"
+          BUILT_CLIENT_ID=$(/usr/libexec/PlistBuddy -c 'Print :GIDClientID' "$APP_PLIST")
+          test "$BUILT_CLIENT_ID" = "$CLIENT_ID"
 
       - name: Package unsigned IPA
         run: |
+          set -euo pipefail
           rm -rf Payload DriveSpace.ipa
           mkdir -p Payload
-          cp -R build/Build/Products/Release-iphoneos/DriveSpace.app Payload/DriveSpace.app
+          ditto build/Build/Products/Release-iphoneos/DriveSpace.app Payload/DriveSpace.app
           /usr/bin/zip -qry DriveSpace.ipa Payload
+          unzip -tq DriveSpace.ipa
+          test -s DriveSpace.ipa
 
       - name: Upload IPA artifact
         uses: actions/upload-artifact@v4
