@@ -57,7 +57,7 @@ struct GoogleDriveAPI {
             URLQueryItem(name: "q", value: "'\(folderID)' in parents and trashed = false"),
             URLQueryItem(name: "pageSize", value: "100"),
             URLQueryItem(name: "orderBy", value: "modifiedTime desc"),
-            URLQueryItem(name: "fields", value: "files(id,name,mimeType,size,modifiedTime,webViewLink)")
+            URLQueryItem(name: "fields", value: "files(id,name,mimeType,size,modifiedTime,webViewLink,thumbnailLink)")
         ]
         var request = URLRequest(url: components.url!)
         request.httpMethod = "GET"
@@ -150,6 +150,21 @@ struct GoogleDriveAPI {
             throw DriveSpaceError.server("Ukuran file di Drive tidak cocok. File asli tetap aman dan tidak dihapus.")
         }
         return file
+    }
+
+    /// Downloads a short-lived Drive thumbnail using the signed-in user's credentials.
+    func downloadThumbnail(_ file: DriveFile) async throws -> Data? {
+        guard let link = file.thumbnailLink, let url = URL(string: link) else { return nil }
+        var request = URLRequest(url: url)
+        request.httpMethod = "GET"
+        request.setValue("Bearer \(accessToken)", forHTTPHeaderField: "Authorization")
+        request.setValue("image/*", forHTTPHeaderField: "Accept")
+        let (data, response) = try await session.data(for: request)
+        guard let http = response as? HTTPURLResponse else { throw DriveSpaceError.invalidResponse }
+        guard (200..<300).contains(http.statusCode) else {
+            throw makeServerError(data: data, status: http.statusCode)
+        }
+        return data
     }
 
     func downloadFile(_ file: DriveFile) async throws -> URL {
