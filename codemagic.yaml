@@ -34,6 +34,9 @@ workflows:
           unzip -oq "$CM_BUILD_DIR/DriveSpace_iOS_Source.zip" -d "$CM_BUILD_DIR/workspace"
           test -f "$CM_BUILD_DIR/workspace/DriveSpace_iOS/project.yml"
           test -d "$CM_BUILD_DIR/workspace/DriveSpace_iOS/Sources"
+          # Apply the Swift compiler fix tracked in the repository.
+          cp "$CM_BUILD_DIR/build-fixes/PhotoDeletionService.swift" \
+            "$CM_BUILD_DIR/workspace/DriveSpace_iOS/Sources/PhotoDeletionService.swift"
 
       - name: Generate Xcode project
         script: |
