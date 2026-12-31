@@ -101,7 +101,14 @@ workflows:
 
           APP_PATH="$CM_BUILD_DIR/DriveSpace_iOS/build/Build/Products/Release-iphoneos/DriveSpace.app"
           APP_PLIST="$APP_PATH/Info.plist"
+          GENERATED_PLIST="$CM_BUILD_DIR/DriveSpace_iOS/Sources/Info.plist"
           test -d "$APP_PATH"
+
+          # Script steps run independently; derive expected values again in this step.
+          CLIENT_ID=$(/usr/libexec/PlistBuddy -c 'Print :GIDClientID' "$GENERATED_PLIST")
+          CLIENT_ID_PREFIX="${CLIENT_ID%.apps.googleusercontent.com}"
+          EXPECTED_URL_SCHEME="com.googleusercontent.apps.${CLIENT_ID_PREFIX}"
+
           BUILT_CLIENT_ID=$(/usr/libexec/PlistBuddy -c 'Print :GIDClientID' "$APP_PLIST")
           BUILT_URL_SCHEME=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleURLTypes:0:CFBundleURLSchemes:0' "$APP_PLIST")
           test "$BUILT_CLIENT_ID" = "$CLIENT_ID"
