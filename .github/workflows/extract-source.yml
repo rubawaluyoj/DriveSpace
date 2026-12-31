@@ -1,0 +1,56 @@
+name: Extract DriveSpace source archive
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - .github/workflows/extract-source.yml
+      - DriveSpace_iOS_Source.zip
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  extract-source:
+    name: Extract source folder into repository
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+
+      - name: Validate source archive
+        run: |
+          set -euo pipefail
+          test -f DriveSpace_iOS_Source.zip
+          unzip -tq DriveSpace_iOS_Source.zip
+          unzip -Z1 DriveSpace_iOS_Source.zip | grep -q '^DriveSpace_iOS/project.yml$'
+          unzip -Z1 DriveSpace_iOS_Source.zip | grep -q '^DriveSpace_iOS/Sources/ContentView.swift$'
+
+      - name: Extract all files, including hidden files
+        run: |
+          set -euo pipefail
+          unzip -oq DriveSpace_iOS_Source.zip -d .
+          test -f DriveSpace_iOS/project.yml
+          test -f DriveSpace_iOS/Sources/ContentView.swift
+          test -f DriveSpace_iOS/Sources/DriveSpaceViewModel.swift
+          test -f DriveSpace_iOS/Sources/GoogleDriveAPI.swift
+          test -f DriveSpace_iOS/.github/workflows/build-ipa.yml
+          echo "Extracted files:"
+          find DriveSpace_iOS -type f -print | sort
+
+      - name: Commit extracted source into main
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- DriveSpace_iOS
+          if git diff --cached --quiet; then
+            echo "DriveSpace_iOS already matches the source archive; no commit needed."
+          else
+            git commit -m "Extract DriveSpace iOS source archive"
+            git push origin HEAD:main
+          fi
