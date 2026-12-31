@@ -24,6 +24,21 @@ DriveSpace adalah aplikasi SwiftUI native (bukan PWA) yang memakai Google Drive 
 - File Google Docs/Sheets/Slides dapat terlihat sebagai file cloud tetapi ekspor/unduh formatnya belum disertakan pada versi awal.
 - Google Drive tetap mempunyai batas kuota akun. File yang diunggah memakai kapasitas Google yang tersedia.
 
+## Backup dan sinkronisasi iCloud Drive
+
+DriveSpace sekarang menyediakan dua tujuan penyimpanan: Google Drive dan iCloud Drive. Pilih **iCloud Drive** pada pilihan *Lokasi backup*, lalu pilih foto/video atau dokumen. File disalin ke folder **iCloud Drive/DriveSpace/DriveSpace Backup**. iOS mengunggah dan menyinkronkan file tersebut ke perangkat Apple lain yang memakai Apple Account yang sama.
+
+**Syarat aktivasi iCloud (wajib sebelum fitur dapat berjalan):**
+
+1. Aktifkan **iCloud Drive** pada iPhone dan pastikan perangkat masuk menggunakan Apple Account yang sama.
+2. Pada Apple Developer account, daftarkan/aktifkan App ID `com.rubawaluyoj.drivespace` dengan capability **iCloud → iCloud Documents**.
+3. Buat atau pilih iCloud container dengan identifier `iCloud.com.rubawaluyoj.drivespace`, lalu hubungkan container tersebut ke App ID.
+4. Build aplikasi dengan provisioning profile dan signing certificate yang memuat entitlement iCloud Documents tersebut. Bundle ID dan entitlement container harus cocok dengan konfigurasi di `DriveSpace.entitlements`.
+
+File workflow Codemagic yang ada saat ini menghasilkan **IPA unsigned** untuk proses sideload. IPA unsigned atau proses signing ulang yang tidak membawa entitlement iCloud yang sah tidak dapat mengaktifkan sinkronisasi iCloud. Jadi, meskipun source sudah memiliki implementasi dan entitlement, sinkronisasi baru benar-benar aktif setelah App ID dan build ditandatangani dengan konfigurasi iCloud yang sesuai. Kemampuan menambahkan capability iCloud bergantung pada jenis membership dan entitlement Apple Developer account.
+
+DriveSpace tidak menghapus foto asli saat menyimpan ke iCloud. Status file akan ditampilkan sebagai **Menunggu sinkronisasi iCloud** sampai sistem menandai bahwa file sudah diunggah. Kuota iCloud mengikuti paket iCloud milik Apple Account; aplikasi tidak menampilkan angka kuota karena API iCloud Documents yang dipakai di sini tidak menyediakan pembacaan kuota akun.
+
 ## 1. Siapkan Google Drive API dan OAuth
 
 Lakukan langkah ini sekali untuk aplikasi pribadi:
