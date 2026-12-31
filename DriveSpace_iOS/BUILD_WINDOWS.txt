@@ -1,10 +1,11 @@
-BUILD DARI WINDOWS
+BUILD DARI WINDOWS DENGAN CODEMAGIC
 
-1. Edit Sources/AppConfig.swift dan Sources/Info.plist dengan OAuth Client ID dan reversed client ID dari Google Cloud Console.
-2. Upload SELURUH folder DriveSpace_iOS ke repository GitHub, termasuk .github/workflows/build-ipa.yml.
-3. Di GitHub buka Actions > Build DriveSpace IPA (unsigned for Sideloadly) > Run workflow.
-4. Setelah selesai, download Artifact bernama DriveSpace-unsigned-IPA.
-5. Ekstrak artifact untuk mendapatkan DriveSpace.ipa.
-6. Buka Sideloadly di Windows, pilih DriveSpace.ipa, sign dengan Apple ID sendiri, lalu install ke iPhone.
+1. Edit DriveSpace_iOS/project.yml untuk mengatur GIDClientID dan CFBundleURLSchemes dari OAuth Client iOS milik sendiri.
+2. Bundle ID OAuth harus sama dengan com.rubawaluyoj.drivespace.
+3. AppConfig.swift membaca GIDClientID dari Info.plist aplikasi. XcodeGen menghasilkan Info.plist dari project.yml.
+4. Commit dan push folder DriveSpace_iOS ke branch main pada repository rubawaluyoj/DriveSpace.
+5. Codemagic otomatis membangun saat push (jika webhook aktif). Jika tidak, buka Codemagic > Start new build.
+6. Pilih workflow DriveSpace iOS - Google OAuth IPA.
+7. Jika berhasil, unduh DriveSpace.ipa dari Artifacts.
 
-Build native iOS tetap menggunakan runner macOS + Xcode di GitHub Actions; proses pengembangan dan pengunggahan source dilakukan dari Windows.
+DriveSpace_iOS_Source.zip hanya arsip lama dan tidak dipakai untuk build. Jangan hanya mengubah ZIP. Build ini tetap membutuhkan runner macOS + Xcode di Codemagic.
