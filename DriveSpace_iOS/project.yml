@@ -27,7 +27,7 @@ targets:
       properties:
         CFBundleDisplayName: DriveSpace
         CFBundleName: DriveSpace
-        CFBundleVersion: "2"
+        CFBundleVersion: "3"
         CFBundleShortVersionString: "1.1.0"
         GIDClientID: 239390994067-pqfn09tgd2uab8oic3t80rabfifedcna.apps.googleusercontent.com
         CFBundleURLTypes:
