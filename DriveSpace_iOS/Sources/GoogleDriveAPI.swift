@@ -190,9 +190,9 @@ struct GoogleDriveAPI {
     }
 
     func deleteFile(id: String) async throws {
-        var request = URLRequest(url: URL(string: "https://www.googleapis.com/drive/v3/files/\\(id)")!)
+        var request = URLRequest(url: URL(string: "https://www.googleapis.com/drive/v3/files/\(id)")!)
         request.httpMethod = "DELETE"
-        request.setValue("Bearer \\(accessToken)", forHTTPHeaderField: "Authorization")
+        request.setValue("Bearer \(accessToken)", forHTTPHeaderField: "Authorization")
         let (data, response) = try await session.data(for: request)
         guard let http = response as? HTTPURLResponse else { throw DriveSpaceError.invalidResponse }
         guard http.statusCode == 204 || (200..<300).contains(http.statusCode) else {
