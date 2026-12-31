@@ -330,7 +330,7 @@ struct ContentView: View {
                 .foregroundStyle(.white.opacity(0.92))
                 .lineLimit(2)
                 .multilineTextAlignment(.leading)
-                .frame(maxWidth: .infinity, height: 30, alignment: .topLeading)
+                .frame(maxWidth: .infinity, minHeight: 30, maxHeight: 30, alignment: .topLeading)
 
             Text(file.byteCount.driveSpaceFormatted)
                 .font(.system(size: 10))
