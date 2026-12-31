@@ -79,7 +79,7 @@ struct GoogleDriveAPI {
             "mimeType": mimeType,
             "parents": [folderID]
         ]
-        var initiate = URLRequest(url: URL(string: "https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id,name,mimeType,size,modifiedTime,webViewLink")!)
+        var initiate = URLRequest(url: URL(string: "https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id,name,mimeType,size,modifiedTime,webViewLink,thumbnailLink")!)
         initiate.httpMethod = "POST"
         initiate.setValue("Bearer \(accessToken)", forHTTPHeaderField: "Authorization")
         initiate.setValue("application/json; charset=UTF-8", forHTTPHeaderField: "Content-Type")
@@ -139,7 +139,7 @@ struct GoogleDriveAPI {
 
     func verifyUploadedFile(id: String, expectedSize: Int64) async throws -> DriveFile {
         var components = URLComponents(string: "https://www.googleapis.com/drive/v3/files/\(id)")!
-        components.queryItems = [URLQueryItem(name: "fields", value: "id,name,mimeType,size,modifiedTime,webViewLink")]
+        components.queryItems = [URLQueryItem(name: "fields", value: "id,name,mimeType,size,modifiedTime,webViewLink,thumbnailLink")]
         var request = URLRequest(url: components.url!)
         request.httpMethod = "GET"
         request.setValue("Bearer \(accessToken)", forHTTPHeaderField: "Authorization")
