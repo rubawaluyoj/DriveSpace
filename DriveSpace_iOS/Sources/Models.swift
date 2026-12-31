@@ -27,6 +27,7 @@ struct DriveFile: Decodable, Identifiable, Hashable {
     let size: String?
     let modifiedTime: String?
     let webViewLink: String?
+    let thumbnailLink: String?
 
     var byteCount: Int64 { Int64(size ?? "0") ?? 0 }
     var isGoogleDocument: Bool { mimeType?.hasPrefix("application/vnd.google-apps.") ?? false }
