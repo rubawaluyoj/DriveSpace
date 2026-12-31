@@ -261,6 +261,9 @@ final class DriveSpaceViewModel: ObservableObject {
             let latestFiles = try await iCloudStore.listFiles()
             iCloudFiles = latestFiles
             iCloudIsAvailable = true
+            if !isSignedIn {
+                selectedDestination = .iCloudDrive
+            }
             let waiting = latestFiles.filter { !$0.isUploaded }.count
             if waiting == 0 {
                 iCloudStatusMessage = "iCloud Drive aktif • \(latestFiles.count) file tersimpan."
