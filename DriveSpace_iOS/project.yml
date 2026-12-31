@@ -27,10 +27,10 @@ targets:
       properties:
         CFBundleDisplayName: DriveSpace
         CFBundleName: DriveSpace
-        GIDClientID: REPLACE_WITH_IOS_OAUTH_CLIENT_ID
+        GIDClientID: 239390994067-pqfn09tgd2uab8oic3t80rabfifedcna.apps.googleusercontent.com
         CFBundleURLTypes:
           - CFBundleURLSchemes:
-              - com.googleusercontent.apps.REPLACE_WITH_REVERSED_CLIENT_ID
+              - com.googleusercontent.apps.239390994067-pqfn09tgd2uab8oic3t80rabfifedcna
         NSPhotoLibraryUsageDescription: DriveSpace memerlukan akses foto untuk membackup dan, hanya atas persetujuan Anda, menghapus foto asli yang sudah berhasil dicadangkan.
         NSPhotoLibraryAddUsageDescription: DriveSpace memerlukan izin perpustakaan foto untuk mengelola foto yang Anda pilih setelah backup.
         UILaunchScreen: {}
