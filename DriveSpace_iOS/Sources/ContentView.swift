@@ -163,7 +163,7 @@ struct ContentView: View {
                     .resizable()
                     .scaledToFit()
                     .frame(width: 112, height: 112)
-                    .clipShape(RoundedRectangle(cornerRadius: 30))
+                    .clipShape(RoundedRectangle(cornerRadius: 30, style: .continuous))
                     .shadow(color: .cyan.opacity(0.22), radius: 25, y: 10)
                 VStack(spacing: 8) {
                     Text("DriveSpace")
