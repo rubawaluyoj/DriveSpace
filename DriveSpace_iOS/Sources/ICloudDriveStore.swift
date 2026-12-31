@@ -1,15 +1,27 @@
 import Foundation
 
 struct ICloudDriveStore {
-    func listFiles() async throws -> [ICloudDriveFile] {
+    func listFiles(in folderURL: URL? = nil) async throws -> [ICloudDriveFile] {
         try await Task.detached(priority: .utility) {
-            try Self.listFilesSynchronously()
+            try Self.listFilesSynchronously(in: folderURL)
         }.value
     }
 
-    func uploadFile(from sourceURL: URL, fileName: String) async throws -> URL {
+    func createFolder(named name: String, in folderURL: URL? = nil) async throws -> URL {
         try await Task.detached(priority: .utility) {
-            try Self.uploadFileSynchronously(from: sourceURL, fileName: fileName)
+            try Self.createFolderSynchronously(named: name, in: folderURL)
+        }.value
+    }
+
+    func moveFile(_ file: ICloudDriveFile, to folderURL: URL?) async throws {
+        try await Task.detached(priority: .utility) {
+            try Self.moveFileSynchronously(file.url, to: folderURL)
+        }.value
+    }
+
+    func uploadFile(from sourceURL: URL, fileName: String, in folderURL: URL? = nil) async throws -> URL {
+        try await Task.detached(priority: .utility) {
+            try Self.uploadFileSynchronously(from: sourceURL, fileName: fileName, in: folderURL)
         }.value
     }
 
@@ -48,8 +60,54 @@ struct ICloudDriveStore {
         return backupURL
     }
 
-    private static func listFilesSynchronously() throws -> [ICloudDriveFile] {
-        let directory = try backupDirectory()
+    private static func validatedDirectory(_ folderURL: URL?) throws -> URL {
+        let root = try backupDirectory().standardizedFileURL
+        let directory = (folderURL ?? root).standardizedFileURL
+        guard directory.path == root.path || directory.path.hasPrefix(root.path + "/") else {
+            throw DriveSpaceError.server("Folder iCloud berada di luar folder DriveSpace Backup.")
+        }
+        var isDirectory: ObjCBool = false
+        guard FileManager.default.fileExists(atPath: directory.path, isDirectory: &isDirectory),
+              isDirectory.boolValue else {
+            throw DriveSpaceError.server("Folder tujuan iCloud tidak ditemukan.")
+        }
+        return directory
+    }
+
+    private static func createFolderSynchronously(named name: String, in folderURL: URL?) throws -> URL {
+        let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let safeName = (trimmedName as NSString).lastPathComponent
+        guard !safeName.isEmpty, safeName == trimmedName else {
+            throw DriveSpaceError.server("Nama folder tidak valid.")
+        }
+        let directory = try validatedDirectory(folderURL)
+        let destination = directory.appendingPathComponent(safeName, isDirectory: true)
+        guard !FileManager.default.fileExists(atPath: destination.path) else {
+            throw DriveSpaceError.server("Folder dengan nama tersebut sudah ada.")
+        }
+        try FileManager.default.createDirectory(at: destination, withIntermediateDirectories: false)
+        return destination
+    }
+
+    private static func moveFileSynchronously(_ sourceURL: URL, to folderURL: URL?) throws {
+        let root = try backupDirectory().standardizedFileURL
+        let source = sourceURL.standardizedFileURL
+        guard source.path.hasPrefix(root.path + "/") else {
+            throw DriveSpaceError.server("File sumber iCloud tidak berada di folder DriveSpace Backup.")
+        }
+        var isDirectory: ObjCBool = false
+        guard FileManager.default.fileExists(atPath: source.path, isDirectory: &isDirectory),
+              !isDirectory.boolValue else {
+            throw DriveSpaceError.server("Hanya file yang dapat dipindahkan.")
+        }
+        let destinationFolder = try validatedDirectory(folderURL)
+        guard source.deletingLastPathComponent().standardizedFileURL != destinationFolder else { return }
+        let destination = uniqueDestination(in: destinationFolder, fileName: source.lastPathComponent)
+        try FileManager.default.moveItem(at: source, to: destination)
+    }
+
+    private static func listFilesSynchronously(in folderURL: URL?) throws -> [ICloudDriveFile] {
+        let directory = try validatedDirectory(folderURL)
         let urls = try FileManager.default.contentsOfDirectory(
             at: directory,
             includingPropertiesForKeys: [
@@ -67,21 +125,20 @@ struct ICloudDriveStore {
                 .fileSizeKey,
                 .ubiquitousItemIsUploadedKey
             ])
-            guard values?.isDirectory != true else { return nil }
-
             return ICloudDriveFile(
                 url: url,
                 name: url.lastPathComponent,
                 byteCount: Int64(values?.fileSize ?? 0),
-                isUploaded: values?.ubiquitousItemIsUploaded ?? false
+                isUploaded: values?.ubiquitousItemIsUploaded ?? false,
+                isDirectory: values?.isDirectory ?? false
             )
         }
         .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
     }
 
-    private static func uploadFileSynchronously(from sourceURL: URL, fileName: String) throws -> URL {
+    private static func uploadFileSynchronously(from sourceURL: URL, fileName: String, in folderURL: URL?) throws -> URL {
         let fileManager = FileManager.default
-        let directory = try backupDirectory()
+        let directory = try validatedDirectory(folderURL)
 
         let safeName = (fileName as NSString).lastPathComponent
         guard !safeName.isEmpty else {
