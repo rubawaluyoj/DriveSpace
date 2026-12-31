@@ -82,6 +82,42 @@ struct ContentView: View {
             Button("Keluar", role: .destructive) { model.signOut() }
             Button("Batal", role: .cancel) {}
         }
+        .confirmationDialog(
+            "Hapus file backup Google Drive?",
+            isPresented: Binding(
+                get: { pendingGoogleDelete != nil },
+                set: { if !$0 { pendingGoogleDelete = nil } }
+            ),
+            titleVisibility: .visible
+        ) {
+            Button("Hapus permanen dari Google Drive", role: .destructive) {
+                if let file = pendingGoogleDelete {
+                    Task { await model.deleteGoogleBackupFile(file) }
+                }
+                pendingGoogleDelete = nil
+            }
+            Button("Batal", role: .cancel) { pendingGoogleDelete = nil }
+        } message: {
+            Text("File ini akan dihapus dari akun Google Drive Anda, bukan hanya dari daftar DriveSpace.")
+        }
+        .confirmationDialog(
+            "Hapus file backup iCloud?",
+            isPresented: Binding(
+                get: { pendingICloudDelete != nil },
+                set: { if !$0 { pendingICloudDelete = nil } }
+            ),
+            titleVisibility: .visible
+        ) {
+            Button("Hapus permanen dari iCloud Drive", role: .destructive) {
+                if let file = pendingICloudDelete {
+                    Task { await model.deleteICloudBackupFile(file) }
+                }
+                pendingICloudDelete = nil
+            }
+            Button("Batal", role: .cancel) { pendingICloudDelete = nil }
+        } message: {
+            Text("File akan dihapus dari folder DriveSpace Backup di iCloud Drive dan tersinkron ke perangkat Apple lain.")
+        }
     }
 
     private var signInScreen: some View {
@@ -311,17 +347,30 @@ struct ContentView: View {
                     .clipped()
                     .clipShape(RoundedRectangle(cornerRadius: 10))
 
-                    Button {
-                        Task { await model.download(file) }
-                    } label: {
-                        Image(systemName: "arrow.down.circle.fill")
-                            .font(.system(size: 23))
-                            .symbolRenderingMode(.palette)
-                            .foregroundStyle(.white, .cyan)
-                            .background(.black.opacity(0.52), in: Circle())
+                    HStack(spacing: 7) {
+                        Button {
+                            Task { await model.download(file) }
+                        } label: {
+                            Image(systemName: "arrow.down.circle.fill")
+                                .font(.system(size: 23))
+                                .symbolRenderingMode(.palette)
+                                .foregroundStyle(.white, .cyan)
+                                .background(.black.opacity(0.52), in: Circle())
+                        }
+                        .disabled(model.isWorking || file.isGoogleDocument)
+
+                        Button {
+                            pendingGoogleDelete = file
+                        } label: {
+                            Image(systemName: "trash.circle.fill")
+                                .font(.system(size: 23))
+                                .symbolRenderingMode(.palette)
+                                .foregroundStyle(.white, .red)
+                                .background(.black.opacity(0.52), in: Circle())
+                        }
+                        .disabled(model.isWorking)
                     }
                     .buttonStyle(.plain)
-                    .disabled(model.isWorking || file.isGoogleDocument)
                     .padding(5)
                 }
             }
@@ -538,15 +587,26 @@ struct ContentView: View {
                     .foregroundStyle(file.isUploaded ? .green : .orange)
             }
             Spacer(minLength: 4)
-            Button {
-                Task { await model.downloadICloudFile(file) }
-            } label: {
-                Image(systemName: "arrow.down.circle.fill")
-                    .font(.title2)
-                    .foregroundStyle(.cyan)
+            HStack(spacing: 12) {
+                Button {
+                    Task { await model.downloadICloudFile(file) }
+                } label: {
+                    Image(systemName: "arrow.down.circle.fill")
+                        .font(.title2)
+                        .foregroundStyle(.cyan)
+                }
+                .disabled(model.isWorking || !file.isUploaded)
+                .opacity(file.isUploaded ? 1 : 0.35)
+
+                Button {
+                    pendingICloudDelete = file
+                } label: {
+                    Image(systemName: "trash")
+                        .font(.title3)
+                        .foregroundStyle(.red)
+                }
+                .disabled(model.isWorking)
             }
-            .disabled(model.isWorking || !file.isUploaded)
-            .opacity(file.isUploaded ? 1 : 0.35)
         }
         .padding(13)
     }
