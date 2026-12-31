@@ -1,8 +1,5 @@
 name: Build DriveSpace IPA (unsigned for Sideloadly)
 
-# GitHub-hosted macOS runners have repeatedly failed to allocate for this repo.
-# Use Codemagic (codemagic.yaml) for automatic builds instead.
-# Keep manual dispatch available for diagnosis or a future runner change.
 on:
   workflow_dispatch:
 
@@ -16,22 +13,39 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Extract DriveSpace source archive
-        run: unzip -q DriveSpace_iOS_Source.zip -d workspace
-
-      - name: Apply Swift compiler fix
-        run: cp build-fixes/PhotoDeletionService.swift workspace/DriveSpace_iOS/Sources/PhotoDeletionService.swift
-
       - name: Install XcodeGen
         run: brew install xcodegen
 
-      - name: Generate Xcode project
-        working-directory: workspace/DriveSpace_iOS
-        run: xcodegen generate
+      - name: Prepare current source and generate Xcode project
+        working-directory: DriveSpace_iOS
+        run: |
+          set -euo pipefail
+          cp ../build-fixes/PhotoDeletionService.swift Sources/PhotoDeletionService.swift
+          xcodegen generate
+          plutil -lint Sources/Info.plist
+          CLIENT_ID=$(/usr/libexec/PlistBuddy -c 'Print :GIDClientID' Sources/Info.plist)
+          URL_SCHEME=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleURLTypes:0:CFBundleURLSchemes:0' Sources/Info.plist)
+          case "$CLIENT_ID" in
+            ""|*REPLACE_WITH*|!*.apps.googleusercontent.com)
+              echo "ERROR: GIDClientID is not configured in project.yml."
+              exit 1
+              ;;
+          esac
+          CLIENT_ID_PREFIX="${CLIENT_ID%.apps.googleusercontent.com}"
+          EXPECTED_URL_SCHEME="com.googleusercontent.apps.${CLIENT_ID_PREFIX}"
+          test "$URL_SCHEME" = "$EXPECTED_URL_SCHEME"
+
+      - name: Resolve Swift package dependencies
+        working-directory: DriveSpace_iOS
+        run: |
+          xcodebuild -resolvePackageDependencies \
+            -project DriveSpace.xcodeproj \
+            -scheme DriveSpace
 
       - name: Build iOS application without signing
-        working-directory: workspace/DriveSpace_iOS
+        working-directory: DriveSpace_iOS
         run: |
+          set -euo pipefail
           xcodebuild \
             -project DriveSpace.xcodeproj \
             -scheme DriveSpace \
@@ -41,20 +55,28 @@ jobs:
             -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
             build
 
+          APP_PLIST="build/Build/Products/Release-iphoneos/DriveSpace.app/Info.plist"
+          BUILT_CLIENT_ID=$(/usr/libexec/PlistBuddy -c 'Print :GIDClientID' "$APP_PLIST")
+          test "$BUILT_CLIENT_ID" = "$CLIENT_ID"
+
       - name: Package unsigned IPA
-        working-directory: workspace/DriveSpace_iOS
+        working-directory: DriveSpace_iOS
         run: |
+          set -euo pipefail
           rm -rf Payload DriveSpace.ipa
           mkdir -p Payload
           ditto build/Build/Products/Release-iphoneos/DriveSpace.app Payload/DriveSpace.app
           /usr/bin/zip -qry DriveSpace.ipa Payload
+          unzip -tq DriveSpace.ipa
+          test -s DriveSpace.ipa
 
       - name: Upload IPA artifact
         uses: actions/upload-artifact@v4
         with:
           name: DriveSpace-unsigned-IPA
-          path: workspace/DriveSpace_iOS/DriveSpace.ipa
+          path: DriveSpace_iOS/DriveSpace.ipa
           if-no-files-found: error
           retention-days: 7
