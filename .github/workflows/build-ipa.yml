@@ -1,9 +1,10 @@
 name: Build DriveSpace IPA (unsigned for Sideloadly)
 
+# GitHub-hosted macOS runners have repeatedly failed to allocate for this repo.
+# Use Codemagic (codemagic.yaml) for automatic builds instead.
+# Keep manual dispatch available for diagnosis or a future runner change.
 on:
   workflow_dispatch:
-  push:
-    branches: [main, master]
 
 permissions:
   contents: read
@@ -36,6 +37,7 @@ jobs:
             -destination 'generic/platform=iOS' \
             -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
             build
 
       - name: Package unsigned IPA
@@ -43,7 +45,7 @@ jobs:
         run: |
           rm -rf Payload DriveSpace.ipa
           mkdir -p Payload
-          cp -R build/Build/Products/Release-iphoneos/DriveSpace.app Payload/DriveSpace.app
+          ditto build/Build/Products/Release-iphoneos/DriveSpace.app Payload/DriveSpace.app
           /usr/bin/zip -qry DriveSpace.ipa Payload
 
       - name: Upload IPA artifact
