@@ -159,15 +159,12 @@ struct ContentView: View {
         ScrollView {
             VStack(spacing: 24) {
                 Spacer(minLength: 52)
-                ZStack {
-                    RoundedRectangle(cornerRadius: 30)
-                        .fill(LinearGradient(colors: [Color.blue.opacity(0.95), Color.cyan.opacity(0.65)], startPoint: .topLeading, endPoint: .bottomTrailing))
-                        .frame(width: 112, height: 112)
-                        .shadow(color: .cyan.opacity(0.22), radius: 25, y: 10)
-                    Image(systemName: "externaldrive.connected.to.line.below")
-                        .font(.system(size: 48, weight: .medium))
-                        .foregroundStyle(.white)
-                }
+                Image("DriveSpaceLogo")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 112, height: 112)
+                    .clipShape(RoundedRectangle(cornerRadius: 30))
+                    .shadow(color: .cyan.opacity(0.22), radius: 25, y: 10)
                 VStack(spacing: 8) {
                     Text("DriveSpace")
                         .font(.system(size: 34, weight: .bold, design: .rounded))
